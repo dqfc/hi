@@ -204,6 +204,9 @@ func (s *Server) forumRoutes() http.Handler {
 		if !s.lim.allow("post "+u.Username, 10, 5*time.Minute) {
 			return errUser("You are posting too quickly. Wait a few minutes.")
 		}
+		if err := s.st.room(); err != nil {
+			return err
+		}
 		tx, err := s.st.db.Begin()
 		if err != nil {
 			return err
@@ -241,6 +244,9 @@ func (s *Server) forumRoutes() http.Handler {
 		}
 		if !s.lim.allow("post "+u.Username, 10, 5*time.Minute) {
 			return errUser("You are posting too quickly. Wait a few minutes.")
+		}
+		if err := s.st.room(); err != nil {
+			return err
 		}
 		res, err := s.st.db.Exec(`INSERT INTO posts(thread_id,author_id,body,created) VALUES(?,?,?,?)`, t.ID, u.ID, body, now())
 		if err != nil {

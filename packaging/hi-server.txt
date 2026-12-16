@@ -1,0 +1,27 @@
+hi central server
+=================
+
+Portable: everything stays in this folder. No root, no installation.
+
+  ./start.sh     start in the background on port 8477
+  ./stop.sh      stop
+
+Allow TCP port 8477 in the firewall. Then register at
+hi://accounts.hi/register at once: the first account is the administrator.
+
+Files
+  server-key.pem   private key. Never share it.
+  data/hi.db       SQLite database with everything in it
+  data/hi.log      log, at most 2 MB with the previous one
+
+Disk space
+  New sign-ups, domains and posts are refused when the database reaches 200 MB.
+  Signing in and deleting still work. Change it with: ./start.sh -max-db 50
+
+Start at boot: run "crontab -e" and add, with the real path:
+  @reboot /path/to/hi-server/start.sh
+(cron keeps that one line in the system's own crontab folder.)
+
+Back up:   ./stop.sh, copy the data folder, ./start.sh
+Update:    ./stop.sh, replace the hi-server file, ./start.sh
+Move:      ./stop.sh, then move the folder anywhere on this server

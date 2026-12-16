@@ -30,12 +30,15 @@ another IP address, delete `secrets/`, run `hi-keygen -ip`, change the address i
 
 ## Central server
 
-    tar xzf hi-server-*-PRIVATE.tar.gz && cd hi-server && sudo ./install.sh
+    tar xzf hi-server-*-PRIVATE.tar.gz && cd hi-server && ./start.sh
 
-Open TCP port 8477 in the hosting provider's firewall too. **Register at
-`hi://accounts.hi/register` straight away: the first account is the
-administrator.** The admin panel is `hi://accounts.hi/admin`. All data is in
-`/var/lib/hi/hi.db`.
+It is portable and needs no root: the program, key, SQLite database (`data/hi.db`)
+and log all stay in that folder. See `packaging/hi-server.txt` for updating,
+backups, starting at boot and disk limits.
+
+Open TCP port 8477 in the server's and the hosting provider's firewall. **Register
+at `hi://accounts.hi/register` straight away: the first account is the
+administrator.** The admin panel is `hi://accounts.hi/admin`.
 
 ## Building
 

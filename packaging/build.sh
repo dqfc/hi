@@ -11,8 +11,8 @@ build() { (cd hi && CGO_ENABLED=0 GOOS=$1 GOARCH=amd64 go build -trimpath -ldfla
 # Central server. The archive holds the server's private key: keep it private.
 s=$W/hi-server; mkdir -p "$s"
 build linux hi-server "$s/hi-server"
-cp packaging/hi-server.service secrets/server.pem secrets/server-key.pem "$s/"
-cp packaging/install-server.sh "$s/install.sh"; chmod 755 "$s/install.sh"
+cp secrets/server.pem secrets/server-key.pem packaging/start.sh packaging/stop.sh "$s/"
+cp packaging/hi-server.txt "$s/README.txt"
 (umask 077; tar -C "$W" --owner=0 --group=0 -czf dist/hi-server-$V-linux-amd64-PRIVATE.tar.gz hi-server)
 
 # Proxy app for Linux

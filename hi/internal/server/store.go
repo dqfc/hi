@@ -75,10 +75,14 @@ type Device struct {
 
 // Store wraps the database. It uses a single connection, so rows must always be
 // drained before the next query; list does that.
-type Store struct{ db *sql.DB }
+type Store struct {
+	db  *sql.DB
+	max int64 // bytes
+}
 
-func OpenStore(path string) (*Store, error) {
-	db, err := sql.Open("sqlite", "file:"+path+"?_pragma=journal_mode(WAL)&_pragma=busy_timeout(5000)&_pragma=foreign_keys(1)")
+func OpenStore(path string, max int64) (*Store, error) {
+	db, err := sql.Open("sqlite", "file:"+path+"?_pragma=auto_vacuum(INCREMENTAL)&_pragma=journal_mode(WAL)"+
+		"&_pragma=journal_size_limit(1048576)&_pragma=temp_store(MEMORY)&_pragma=busy_timeout(5000)&_pragma=foreign_keys(1)")
 	if err != nil {
 		return nil, err
 	}
@@ -87,7 +91,37 @@ func OpenStore(path string) (*Store, error) {
 		db.Close()
 		return nil, err
 	}
-	return &Store{db}, nil
+	s := &Store{db, max}
+	s.tidy()
+	go func() {
+		for range time.Tick(time.Hour) {
+			s.tidy()
+		}
+	}()
+	return s, nil
+}
+
+// tidy drops what is no longer needed and returns the space to the disk.
+func (s *Store) tidy() {
+	s.db.Exec(`DELETE FROM sessions WHERE expires<?`, now())
+	s.db.Exec(`DELETE FROM audit WHERE id<=(SELECT max(id) FROM audit)-2000`)
+	s.db.Exec(`UPDATE posts SET body='' WHERE removed=1 AND body<>''`)
+	s.db.Exec(`PRAGMA incremental_vacuum`)
+	s.db.Exec(`PRAGMA wal_checkpoint(TRUNCATE)`)
+}
+
+// room refuses new content once the database is full. Signing in, moderating
+// and deleting keep working, so space can always be freed.
+func (s *Store) room() error {
+	var used int64
+	err := s.db.QueryRow(`SELECT (page_count-freelist_count)*page_size FROM pragma_page_count, pragma_freelist_count, pragma_page_size`).Scan(&used)
+	if err != nil {
+		return err
+	}
+	if used >= s.max {
+		return errUser("The central server is out of space. Please tell the administrator.")
+	}
+	return nil
 }
 
 func list[T any](s *Store, scan func(*sql.Rows, *T) error, q string, args ...any) ([]T, error) {
@@ -146,6 +180,9 @@ func (s *Store) Register(name, pw string) (*User, error) {
 	}
 	if strings.EqualFold(name, "system") {
 		return nil, errUser("That username is reserved.")
+	}
+	if err := s.room(); err != nil {
+		return nil, err
 	}
 	h, err := hashPassword(pw)
 	if err != nil {
@@ -235,7 +272,6 @@ const sessionLife = 30 * 24 * 3600
 
 func (s *Store) NewSession(id int64, site string) (string, error) {
 	t := randomToken()
-	s.db.Exec(`DELETE FROM sessions WHERE expires<?`, now())
 	_, err := s.db.Exec(`INSERT INTO sessions VALUES(?,?,?,?)`, hashToken(t), id, site, now()+sessionLife)
 	return t, err
 }
@@ -346,6 +382,9 @@ func (s *Store) Claim(name string, u *User) error {
 	}
 	if !c.Available {
 		return errUser(name + " is not available: " + c.Reason)
+	}
+	if err := s.room(); err != nil {
+		return err
 	}
 	res, err := s.db.Exec(`INSERT INTO domains(name,owner_id,created) SELECT ?,?,?
 		WHERE (SELECT count(*) FROM domains WHERE owner_id=?)<? ON CONFLICT DO NOTHING`, name, u.ID, now(), u.ID, maxDomains)
