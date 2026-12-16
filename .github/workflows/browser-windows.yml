@@ -1,0 +1,42 @@
+# Builds Hi Browser for Windows x64. Start it from the Actions tab.
+name: Windows browser
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 355
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+        with: {path: hi-network}
+      - name: Use a short path without spaces
+        shell: pwsh
+        run: |
+          Move-Item hi-network C:\h
+          Set-MpPreference -DisableRealtimeMonitoring $true
+      - name: Get the Pale Moon source
+        shell: pwsh
+        run: git clone --depth 1 --branch 35.1.0_Release --recurse-submodules --shallow-submodules https://repo.palemoon.org/MoonchildProductions/Pale-Moon C:\h\browser\src
+      - name: Install MozillaBuild 3.4
+        shell: pwsh
+        run: |
+          Invoke-WebRequest https://ftp.mozilla.org/pub/mozilla.org/mozilla/libraries/win32/MozillaBuildSetup-3.4.exe -OutFile mb.exe
+          Start-Process .\mb.exe -ArgumentList '/S' -Wait
+          C:\mozilla-build\python3\python3.exe -m pip install pillow
+      - name: Build
+        shell: cmd
+        run: |
+          set MOZILLABUILD=C:\mozilla-build\
+          set MSYSTEM=MINGW32
+          set PATH=C:\mozilla-build\bin;C:\mozilla-build\python3;C:\mozilla-build\7zip;C:\mozilla-build\nsis-3.01;C:\mozilla-build\msys\local\bin;C:\mozilla-build\msys\bin;%PATH%
+          C:\mozilla-build\msys\bin\bash.exe -c "cd /c/h/browser && ./build-windows.sh"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hi-browser-windows
+          path: |
+            C:\h\browser\obj-windows\dist\*.7z
+            C:\h\browser\obj-windows\dist\*.zip
+            C:\h\browser\obj-windows\dist\*.exe
+          if-no-files-found: error

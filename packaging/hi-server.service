@@ -1,0 +1,25 @@
+[Unit]
+Description=hi network central server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=hi
+Group=hi
+ExecStart=/usr/local/bin/hi-server
+StateDirectory=hi
+StateDirectoryMode=0700
+Restart=always
+RestartSec=2
+LimitNOFILE=65536
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,4 @@
+component {6d1f6f0e-9f0b-4c53-8a3e-0d6a7c1b84f1} hiProtocol.js
+contract @mozilla.org/network/protocol;1?name=hi {6d1f6f0e-9f0b-4c53-8a3e-0d6a7c1b84f1}
+category profile-after-change hiProtocol @mozilla.org/network/protocol;1?name=hi
+category net-channel-event-sinks hiProtocol @mozilla.org/network/protocol;1?name=hi

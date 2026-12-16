@@ -1,0 +1,24 @@
+# Builds Hi Browser for Linux x86_64. Start it from the Actions tab.
+name: Linux browser
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential python3 python3-pil yasm nasm m4 zip unzip pkg-config libgtk-3-dev libdbus-1-dev libxt-dev libasound2-dev libpulse-dev libx11-xcb-dev libgl-dev
+      - name: Get the Pale Moon source
+        run: git clone --depth 1 --branch 35.1.0_Release --recurse-submodules --shallow-submodules https://repo.palemoon.org/MoonchildProductions/Pale-Moon browser/src
+      - name: Build
+        run: browser/build-linux.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hi-browser-linux
+          path: browser/obj-linux/dist/hi-browser-*.tar.*
+          if-no-files-found: error

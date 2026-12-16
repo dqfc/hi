@@ -1,0 +1,19 @@
+# Hi Browser, Windows x64. build-windows.sh copies this to src/.mozconfig.
+ac_add_options --target=x86_64-pc-mingw32
+ac_add_options --host=x86_64-pc-mingw32
+mk_add_options AUTOCLOBBER=1
+mk_add_options MOZ_OBJDIR=@TOPSRCDIR@/../obj-windows
+ac_add_options --enable-application=palemoon
+ac_add_options --enable-optimize="-O2 -GTs -GS- -Qspectre -utf-8"
+ac_add_options --enable-jemalloc
+ac_add_options --enable-strip
+ac_add_options --enable-devtools
+ac_add_options --disable-sync
+ac_add_options --disable-updater
+ac_add_options --disable-precompiled-startupcache
+ac_add_options --disable-parental-controls
+ac_add_options --disable-accessibility
+ac_add_options --disable-gamepad
+ac_add_options --disable-webrtc
+ac_add_options --disable-tests
+ac_add_options --disable-debug

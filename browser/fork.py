@@ -1,0 +1,158 @@
+#!/usr/bin/env python3
+"""Turn a clean Pale Moon source tree into Hi Browser.
+
+    git clone --depth 1 --branch 35.1.0_Release --recurse-submodules \
+        --shallow-submodules https://repo.palemoon.org/MoonchildProductions/Pale-Moon src
+    python3 fork.py src
+
+Pale Moon's name and artwork are trademarks that modified builds may not use,
+so this adds separate branding. It can be run again after editing hi-protocol/.
+Needs Pillow for the icons.
+"""
+import os
+import re
+import shutil
+import sys
+
+from PIL import Image, ImageDraw
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+SRC = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, "src"))
+PM = os.path.join(SRC, "palemoon")
+BRAND = os.path.join(PM, "branding", "hi")
+NAME = "Hi Browser"
+EXE = "hi-browser"
+TEAL, CREAM = (23, 59, 69), (244, 242, 236)
+
+
+def edit(path, *subs):
+    """Apply regex replacements; each must match or already be applied."""
+    with open(path, encoding="utf-8") as f:
+        old = text = f.read()
+    for pat, new in subs:
+        text, n = re.subn(pat, lambda m: new, text, flags=re.M)
+        if not n and new.strip() not in text:
+            sys.exit("%s: pattern not found: %s" % (path, pat))
+    if text != old:
+        with open(path, "w", encoding="utf-8", newline="\n") as f:
+            f.write(text)
+
+
+def icon(size):
+    """A speech bubble saying "hi", drawn large and scaled down."""
+    s = 1024
+    im = Image.new("RGBA", (s, s), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    d.rounded_rectangle((40, 90, 984, 800), 190, fill=TEAL)
+    d.polygon([(250, 760), (250, 980), (500, 780)], fill=TEAL)
+    d.rectangle((270, 210, 370, 680), fill=CREAM)          # h
+    d.rounded_rectangle((270, 370, 600, 900), 150, fill=CREAM)
+    d.rounded_rectangle((370, 460, 500, 900), 65, fill=TEAL)
+    d.rectangle((260, 680, 610, 800), fill=TEAL)
+    d.rectangle((690, 370, 790, 680), fill=CREAM)          # i
+    d.ellipse((680, 210, 800, 330), fill=CREAM)
+    return im.resize((size, size), Image.LANCZOS)
+
+
+def canvas(w, h, size, bg=CREAM, mode="RGB", at=None):
+    im = Image.new(mode, (w, h), bg)
+    ic = icon(size)
+    im.paste(ic, at or ((w - size) // 2, (h - size) // 2), ic)
+    return im
+
+
+def branding():
+    shutil.rmtree(BRAND, ignore_errors=True)
+    shutil.copytree(os.path.join(PM, "branding", "unofficial"), BRAND)
+    p = lambda *a: os.path.join(BRAND, *a)
+    for n in (16, 32, 48):
+        icon(n).save(p("default%d.png" % n))
+    icon(128).save(p("mozicon128.png"))
+    for n in (48, 64):
+        icon(n).save(p("content", "icon%d.png" % n))
+    icon(192).save(p("content", "about-logo.png"))
+    icon(384).save(p("content", "about-logo@2x.png"))
+    canvas(300, 236, 200, (0, 0, 0, 0), "RGBA").save(p("content", "about.png"))
+    canvas(700, 410, 230, at=(40, 80)).save(p("content", "about-background.png"))
+    canvas(512, 320, 160).save(p("background.png"))
+    for n, size in ((150, 270), (70, 126)):
+        canvas(size, size, size * 2 // 3, (0, 0, 0, 0), "RGBA").save(p("VisualElements_%d.png" % n))
+    sizes = [(n, n) for n in (16, 24, 32, 48, 64, 256)]
+    for n in ("firefox.ico", "document.ico"):
+        icon(256).save(p(n), sizes=sizes)
+    for n in ("newtab.ico", "newwindow.ico", "pbmode.ico"):
+        icon(16).save(p(n), sizes=[(16, 16)])
+    canvas(239, 42, 38, at=(2, 2)).convert("P").save(p("appname.bmp"))
+    for n in ("wizHeader.bmp", "wizHeaderRTL.bmp"):
+        canvas(150, 57, 48).save(p(n))
+    canvas(164, 314, 130).save(p("wizWatermark.bmp"))
+    for n in ("disk.icns", "document.icns", "firefox.icns", "newmoon.desktop"):
+        os.remove(p(n))  # macOS art and an unused launcher
+
+    os.rename(p("palemoon.VisualElementsManifest.xml"), p(EXE + ".VisualElementsManifest.xml"))
+    edit(p("moz.build"), (r"palemoon\.VisualElementsManifest", EXE + ".VisualElementsManifest"))
+    edit(p("configure.sh"), (r'"New Moon"', '"%s"' % NAME))
+    edit(p("locales", "en-US", "brand.dtd"), ("New Moon", NAME), ("a community developer", "the hi network"))
+    edit(p("locales", "en-US", "brand.properties"), ("New Moon", NAME), ("=Moonchild$", "=the hi network"))
+    edit(p("locales", "en-US", "browserconfig.properties"),
+         (r"startup\.homepage=.*", "startup.homepage=hi://forum.hi/"),
+         (r"homepage_reset=.*", "homepage_reset=hi://forum.hi/"))
+    edit(p("content", "aboutDialog.css"), (r"background-color: #000", "background-color: #f4f2ec"),
+         (r"  color: #fff", "  color: #23211c"))
+    edit(p("branding.nsi"), ("New Moon", NAME), ("Moonchild Productions", "hi network"),
+         (r"https?://www\.palemoon\.org[^\"]*", "hi://forum.hi/"))
+    # A fork should not lean on Pale Moon's sync servers or first-run pages.
+    edit(p("pref", "palemoon-branding.js"),
+         (r'^pref\("services\.sync\..*URL".*\n', ""),
+         (r'(?<="app\.vendorURL", ")[^"]*', "hi://forum.hi/"),
+         (r'(?<="startup\.homepage_welcome_url",")[^"]*', "hi://accounts.hi/register"),
+         (r'(?<="startup\.homepage_override_url",")[^"]*', ""),
+         (r'(?<="app\.releaseNotesURL", ")[^"]*', "hi://forum.hi/"))
+    with open(p("license.txt"), "w") as f:
+        f.write("%s is a modified version of the Pale Moon web browser.\n"
+                "It is not made or endorsed by Moonchild Productions.\n\n"
+                "Source code is available under the Mozilla Public License 2.0:\n"
+                "https://www.mozilla.org/MPL/2.0/\n"
+                "Original source: https://repo.palemoon.org/MoonchildProductions/Pale-Moon\n" % NAME)
+
+
+def identity():
+    edit(os.path.join(PM, "confvars.sh"),
+         (r"^MOZ_APP_BASENAME=.*", "MOZ_APP_BASENAME=HiBrowser\nMOZ_APP_NAME=" + EXE)
+         if EXE not in open(os.path.join(PM, "confvars.sh")).read() else (r"^MOZ_APP_BASENAME=.*", "MOZ_APP_BASENAME=HiBrowser"),
+         (r"^MOZ_APP_VENDOR=.*", "MOZ_APP_VENDOR=HiNetwork"),
+         (r"^MOZ_BRANDING_DIRECTORY=.*", "MOZ_BRANDING_DIRECTORY=palemoon/branding/hi"),
+         (r"^MOZ_SERVICES_SYNC=1", "MOZ_SERVICES_SYNC="))
+    # Vendor and Name decide the profile folder, which must not be Pale Moon's.
+    edit(os.path.join(PM, "app", "application.ini"),
+         (r"^Vendor=.*", "Vendor=Hi Network"), (r"^Name=.*", "Name=" + NAME))
+
+
+def protocol():
+    dst = os.path.join(PM, "components", "hi")
+    os.makedirs(dst, exist_ok=True)
+    ca = open(os.path.join(HERE, "..", "hi", "internal", "proto", "ca.pem")).read()
+    ca = "".join(l for l in ca.splitlines() if "-----" not in l)
+    js = open(os.path.join(HERE, "hi-protocol", "hiProtocol.js")).read()
+    with open(os.path.join(dst, "hiProtocol.js"), "w", newline="\n") as f:
+        f.write(js.replace("@CA_BASE64@", ca))
+    shutil.copy(os.path.join(HERE, "hi-protocol", "hiProtocol.manifest"), dst)
+    with open(os.path.join(dst, "moz.build"), "w", newline="\n") as f:
+        f.write("EXTRA_COMPONENTS += [\n    'hiProtocol.js',\n    'hiProtocol.manifest',\n]\n")
+    path = os.path.join(PM, "components", "moz.build")
+    if "'hi'," not in open(path).read():
+        edit(path, (r"^    'fuel',", "    'fuel',\n    'hi',"))
+
+
+def platform():
+    # Pages may only use document.cookie on schemes the platform lists.
+    edit(os.path.join(SRC, "platform", "dom", "base", "nsIDocument.h"),
+         (r'^    return !scheme\.EqualsLiteral\("http"\) &&\n(           !scheme\.EqualsLiteral\("hi"\) &&\n)?',
+          '    return !scheme.EqualsLiteral("http") &&\n           !scheme.EqualsLiteral("hi") &&\n'))
+
+
+branding()
+identity()
+platform()
+protocol()
+print("%s is now %s" % (SRC, NAME))

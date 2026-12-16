@@ -1,0 +1,7 @@
+/secrets/
+/dist/
+/browser/src/
+/browser/deps/
+/browser/obj-*/
+/browser/build.*
+!/browser/build-*.sh

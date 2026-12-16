@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=hi proxy
+Comment=Publish ports on this computer as hi:// domains
+Exec=hi-proxy
+Terminal=true
+Categories=Network;

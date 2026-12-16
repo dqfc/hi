@@ -1,0 +1,9 @@
+[Unit]
+Description=hi proxy app
+
+[Service]
+ExecStart=/usr/bin/hi-proxy run
+Restart=on-failure
+
+[Install]
+WantedBy=default.target
