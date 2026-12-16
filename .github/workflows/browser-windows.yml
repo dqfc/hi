@@ -28,9 +28,10 @@ jobs:
       - name: Build
         shell: cmd
         run: |
+          rem Only this toolchain: the runner ships other Perl, make and pkg-config copies.
           set MOZILLABUILD=C:\mozilla-build\
           set MSYSTEM=MINGW32
-          set PATH=C:\mozilla-build\bin;C:\mozilla-build\python3;C:\mozilla-build\7zip;C:\mozilla-build\nsis-3.01;C:\mozilla-build\msys\local\bin;C:\mozilla-build\msys\bin;%PATH%
+          set PATH=C:\mozilla-build\bin;C:\mozilla-build\python3;C:\mozilla-build\7zip;C:\mozilla-build\nsis-3.01;C:\mozilla-build\msys\local\bin;C:\mozilla-build\msys\bin;C:\Windows\System32;C:\Windows;C:\Windows\System32\WindowsPowerShell\v1.0
           C:\mozilla-build\msys\bin\bash.exe -c "cd /c/h/browser && ./build-windows.sh"
       - uses: actions/upload-artifact@v4
         with:
