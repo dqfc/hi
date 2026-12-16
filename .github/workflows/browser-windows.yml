@@ -14,7 +14,7 @@ jobs:
       - name: Use a short path without spaces
         shell: pwsh
         run: |
-          Move-Item hi-network C:\h
+          Copy-Item -Recurse hi-network C:\h
           Set-MpPreference -DisableRealtimeMonitoring $true
       - name: Get the Pale Moon source
         shell: pwsh
