@@ -24,6 +24,7 @@ type Thread struct {
 
 type Post struct {
 	ID, Created        int64
+	Joined, Posts      int64
 	Author, Role, Body string
 	Removed, Banned    bool
 }
@@ -132,7 +133,14 @@ func (s *Server) forumRoutes() http.Handler {
 		if err != nil {
 			return err
 		}
-		s.render(w, r, 200, "forum", page{Title: "Forum", D: map[string]any{"Boards": bs, "Recent": ts}})
+		var posts, users int64
+		var newest string
+		if err := s.st.db.QueryRow(`SELECT (SELECT count(*) FROM posts WHERE removed=0),(SELECT count(*) FROM users),
+			coalesce((SELECT username FROM users ORDER BY id DESC LIMIT 1),'')`).Scan(&posts, &users, &newest); err != nil {
+			return err
+		}
+		s.render(w, r, 200, "forum", page{Title: "Forum Index", D: map[string]any{"Boards": bs, "Recent": ts,
+			"Posts": posts, "Users": users, "Newest": newest}})
 		return nil
 	}))
 	m.HandleFunc("GET /board/{id}", s.get(func(w http.ResponseWriter, r *http.Request) error {
@@ -160,8 +168,9 @@ func (s *Server) forumRoutes() http.Handler {
 		}
 		cur, prev, after := pager(r, t.Replies+1, postsPerPage)
 		ps, err := list(s.st, func(r *sql.Rows, p *Post) error {
-			return r.Scan(&p.ID, &p.Created, &p.Author, &p.Role, &p.Banned, &p.Body, &p.Removed)
-		}, `SELECT p.id,p.created,u.username,u.role,u.banned,p.body,p.removed FROM posts p JOIN users u ON u.id=p.author_id
+			return r.Scan(&p.ID, &p.Created, &p.Author, &p.Role, &p.Banned, &p.Body, &p.Removed, &p.Joined, &p.Posts)
+		}, `SELECT p.id,p.created,u.username,u.role,u.banned,p.body,p.removed,u.created,
+			(SELECT count(*) FROM posts x WHERE x.author_id=u.id AND x.removed=0) FROM posts p JOIN users u ON u.id=p.author_id
 			WHERE thread_id=? ORDER BY p.id LIMIT ? OFFSET ?`, t.ID, postsPerPage, (cur-1)*postsPerPage)
 		if err != nil {
 			return err
@@ -304,6 +313,56 @@ func (s *Server) forumRoutes() http.Handler {
 		} else {
 			redirect(w, fmt.Sprintf("/thread/%d", t.ID))
 		}
+		return nil
+	})))
+	// ---- forum panel: announcements for moderators, the rest for the administrator ----
+	m.HandleFunc("GET /admin", s.get(s.member(func(w http.ResponseWriter, r *http.Request, u *User) error {
+		if !u.Mod() {
+			s.message(w, 403, "forum.hi", "Moderators only", "Your account cannot open this page.")
+			return nil
+		}
+		s.render(w, r, 200, "panel", page{Title: "Forum Panel", User: u, D: maxAnnouncements})
+		return nil
+	})))
+	// mayAnnounce: moderators control forum announcements, only the administrator global ones.
+	mayAnnounce := func(u *User, scope string) bool {
+		return scope == scopeForum && u.Mod() || scope == scopeGlobal && u.Admin()
+	}
+	m.HandleFunc("POST /announce", s.form(s.member(func(w http.ResponseWriter, r *http.Request, u *User) error {
+		scope := r.FormValue("scope")
+		if !mayAnnounce(u, scope) {
+			return errUser("You cannot post that kind of announcement.")
+		}
+		body, err := text(r, "body", "announcement", 300)
+		if err != nil {
+			return err
+		}
+		body = strings.Join(strings.Fields(body), " ") // one line, for the marquee
+		res, err := s.st.db.Exec(`INSERT INTO announcements(scope,body,author,created) SELECT ?,?,?,?
+			WHERE (SELECT count(*) FROM announcements WHERE scope=?)<?`, scope, body, u.Username, now(), scope, maxAnnouncements)
+		if err != nil {
+			return err
+		}
+		if n, _ := res.RowsAffected(); n == 0 {
+			return errUser("There are already as many announcements as fit. Remove one first.")
+		}
+		s.st.Audit(u, "Added "+scope+" announcement: "+body)
+		redirect(w, "/admin")
+		return nil
+	})))
+	m.HandleFunc("POST /announce/remove", s.form(s.member(func(w http.ResponseWriter, r *http.Request, u *User) error {
+		var scope, body string
+		err := s.st.db.QueryRow(`SELECT scope,body FROM announcements WHERE id=?`, r.FormValue("id")).Scan(&scope, &body)
+		if err == sql.ErrNoRows || (err == nil && !mayAnnounce(u, scope)) {
+			return errUser("You cannot remove that announcement.")
+		} else if err != nil {
+			return err
+		}
+		if _, err := s.st.db.Exec(`DELETE FROM announcements WHERE id=?`, r.FormValue("id")); err != nil {
+			return err
+		}
+		s.st.Audit(u, "Removed "+scope+" announcement: "+body)
+		redirect(w, "/admin")
 		return nil
 	})))
 	m.HandleFunc("POST /boards", s.form(s.member(func(w http.ResponseWriter, r *http.Request, u *User) error {

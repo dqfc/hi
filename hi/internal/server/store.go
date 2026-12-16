@@ -43,6 +43,8 @@ CREATE TABLE IF NOT EXISTS posts(
 CREATE INDEX IF NOT EXISTS posts_thread ON posts(thread_id, id);
 CREATE TABLE IF NOT EXISTS audit(
   id INTEGER PRIMARY KEY, actor TEXT NOT NULL, action TEXT NOT NULL, at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS announcements(
+  id INTEGER PRIMARY KEY, scope TEXT NOT NULL, body TEXT NOT NULL, author TEXT NOT NULL, created INTEGER NOT NULL);
 INSERT INTO boards(name, about) SELECT 'General', 'Anything about the hi network'
   WHERE NOT EXISTS (SELECT 1 FROM boards);
 `
@@ -427,4 +429,25 @@ type LogLine struct {
 func (s *Store) AuditLog() ([]LogLine, error) {
 	return list(s, func(r *sql.Rows, l *LogLine) error { return r.Scan(&l.Actor, &l.Action, &l.At) },
 		`SELECT actor,action,at FROM audit ORDER BY id DESC LIMIT 50`)
+}
+
+// Announcement scopes: global ones run on every built-in site, forum ones only
+// on forum.hi.
+const (
+	scopeGlobal = "global"
+	scopeForum  = "forum"
+)
+
+const maxAnnouncements = 5 // per scope
+
+type Announcement struct {
+	ID                  int64
+	Scope, Body, Author string
+	Created             int64
+}
+
+func (s *Store) Announcements(scope string) ([]Announcement, error) {
+	return list(s, func(r *sql.Rows, a *Announcement) error {
+		return r.Scan(&a.ID, &a.Scope, &a.Body, &a.Author, &a.Created)
+	}, `SELECT id,scope,body,author,created FROM announcements WHERE scope=? ORDER BY id DESC`, scope)
 }

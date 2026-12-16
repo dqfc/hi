@@ -1,109 +1,155 @@
-{{define "top"}}<!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
-<title>{{.Title}} - {{.Site}}</title>
-<style>
-body{margin:0;background:#f4f2ec;color:#23211c;font:15px/1.5 "DejaVu Sans",Verdana,sans-serif}
-a{color:#0b5c6b}
-#bar{background:#173b45;color:#fff;padding:10px 0}
-#bar a{color:#fff;margin-right:16px;text-decoration:none}#bar a:hover{text-decoration:underline}
-#bar b{font-size:18px;margin-right:24px}
-#bar form,#who{float:right}
-.wrap{max-width:860px;margin:0 auto;padding:0 16px}
-h1{font-size:24px;margin:26px 0 14px}h2{font-size:17px;margin:30px 0 8px}
-table{border-collapse:collapse;width:100%;background:#fff}
-th,td{border:1px solid #d9d4c5;padding:7px 10px;text-align:left;vertical-align:top}
-th{background:#e9e5d9;font-size:13px}
-.box{background:#fff;border:1px solid #d9d4c5;padding:14px 16px;margin:12px 0}
-.ok,.bad{padding:10px 14px;margin:14px 0;border:1px solid}
-.ok{background:#e4f1e2;border-color:#8fb98a}.bad{background:#f9e3df;border-color:#cf8f84}
-.dim{color:#6b6657;font-size:13px}
-label{display:block;margin:10px 0 3px}
-input[type=text],input[type=password],textarea{font:inherit;padding:6px;border:1px solid #a9a392;width:100%;max-width:360px;box-sizing:border-box}
-textarea{max-width:100%;height:130px}
-button{font:inherit;padding:5px 12px;background:#173b45;color:#fff;border:1px solid #173b45;cursor:pointer}
-button.plain{background:#fff;color:#23211c;border-color:#a9a392}
-form.in{display:inline}form.in input[type=text]{width:130px}
-.body{white-space:pre-wrap;word-wrap:break-word;margin-top:8px}
-#foot{margin:40px 0 30px;border-top:1px solid #d9d4c5;padding-top:10px}
-</style></head><body>
-<div id="bar"><div class="wrap">
-{{if .CSRF}}{{if .User}}<form method="post" action="/logout"><input type="hidden" name="csrf" value="{{.CSRF}}">{{.User.Username}} <button>Sign out</button></form>
-{{else if ne .Site "whois.hi"}}<span id="who"><a href="/login">Sign in</a></span>{{end}}{{end}}
-<b>{{.Site}}</b><a href="hi://forum.hi/">Forum</a><a href="hi://whois.hi/">Whois</a><a href="hi://accounts.hi/">Accounts</a>{{if and .User (eq .Site "accounts.hi")}}{{if .User.Admin}}<a href="/admin">Admin</a>{{end}}{{end}}
-</div></div><div class="wrap"><h1>{{.Title}}</h1>
-{{if .Notice}}<div class="ok">{{.Notice}}</div>{{end}}{{if .Problem}}<div class="bad">{{.Problem}}</div>{{end}}{{end}}
+{{/* HTML 4.01 and CSS 2.1, for browsers as old as Internet Explorer 7. The one extra is the marquee animation. */}}
+{{define "top"}}<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN" "http://www.w3.org/TR/html4/loose.dtd">
+<html><head><meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+<title>{{.Title}} :: {{.Site}}</title>
+<style type="text/css">
+body{margin:8px;background:#8fa6bd;color:#000;font-family:Verdana,Arial,Helvetica,sans-serif;font-size:12px}
+td,th{font-size:12px}
+a:link{color:#003399}a:visited{color:#553388}a:hover{color:#cc3300}
+#page{background:#fff;border:1px solid #23405c}
+#logo{background:#1d4268;color:#fff;padding:10px 12px;border-bottom:3px solid #f0a020}
+#logo b{font-family:"Trebuchet MS",Arial,sans-serif;font-size:26px}
+#logo span{color:#c5d6e6}
+#nav{background:#d4dde6;border-bottom:1px solid #23405c;padding:4px}
+a.btn:link,a.btn:visited,input.btn{font-family:Tahoma,Verdana,sans-serif;font-size:11px;color:#000;background:#e4e4dc;border:2px outset #fff;padding:2px 8px;text-decoration:none;cursor:pointer}
+a.btn:hover{background:#fff3c8;color:#000}
+a.btn:active{border-style:inset}
+form.one{display:inline;margin:0}
+form{margin:0}
+h1{font-family:"Trebuchet MS",Arial,sans-serif;font-size:18px;margin:4px 0 10px;color:#1d4268}
+table.t{background:#23405c;margin-bottom:12px}
+table.t th{background:#2f6496;color:#fff;font-size:11px;text-align:left}
+table.t td.h{background:#1d4268;color:#ffd27a;font-weight:bold}
+table.t td.a{background:#eef2f6}table.t td.b{background:#dde5ed}
+table.t td.g{background:#fff3c8}table.t td.r{background:#ffd9cf}
+.s{font-size:10px;color:#444}
+input.x,textarea{font-family:Verdana,sans-serif;font-size:12px;border:2px inset #ddd;background:#fff}
+/* Pale Moon knows the marquee tag but no longer moves it, so this does. */
+marquee{display:block;overflow:hidden;white-space:nowrap}
+marquee span{display:inline-block;padding-left:100%;animation:scroll 22s linear infinite}
+marquee:hover span{animation-play-state:paused}
+@keyframes scroll{from{transform:translateX(0)}to{transform:translateX(-100%)}}
+.on{color:#007700;font-weight:bold}.off{color:#777}.sus{color:#bb0000;font-weight:bold}
+</style></head><body><center>
+<table id="page" width="780" cellspacing="0" cellpadding="0" border="0">
+<tr><td id="logo"><table width="100%" cellspacing="0" cellpadding="0" border="0"><tr><td><font color="#ffffff"><b>{{.Site}}</b></font></td>
+<td align="right"><span>{{if .User}}Welcome, <font color="#ffffff">{{.User.Username}}</font>{{else}}The hi network{{end}}</span></td></tr></table></td></tr>
+<tr><td id="nav"><table width="100%" cellspacing="2" cellpadding="0" border="0"><tr><td nowrap>
+<a class="btn" href="hi://forum.hi/">Forum</a> <a class="btn" href="hi://whois.hi/">Whois</a> <a class="btn" href="hi://accounts.hi/">My Account</a>
+{{if .User}}{{if and (eq .Site "accounts.hi") .User.Admin}} <a class="btn" href="/admin">Admin Panel</a>{{end}}{{if and (eq .Site "forum.hi") .User.Mod}} <a class="btn" href="/admin">Forum Panel</a>{{end}}{{end}}</td>
+<td align="right" nowrap>{{if .CSRF}}{{if .User}}{{button .CSRF "/logout" "Log Out"}}{{else if ne .Site "whois.hi"}}<a class="btn" href="/login">Log In</a>{{end}}{{end}}</td></tr></table></td></tr>
+{{if .Global}}<tr><td bgcolor="#ffcc33" style="border-bottom:1px solid #23405c;padding:3px"><marquee scrollamount="4"><span><b>{{range $i, $a := .Global}}{{if $i}} &nbsp;&nbsp;***&nbsp;&nbsp; {{end}}{{link $a.Body}}{{end}}</b></span></marquee></td></tr>{{end}}
+{{if .Forum}}<tr><td bgcolor="#cfe6c4" style="border-bottom:1px solid #23405c;padding:3px"><marquee scrollamount="3"><span>{{range $i, $a := .Forum}}{{if $i}} &nbsp;&nbsp;***&nbsp;&nbsp; {{end}}<b>Forum news:</b> {{link $a.Body}}{{end}}</span></marquee></td></tr>{{end}}
+<tr><td style="padding:12px"><h1>{{.Title}}</h1>
+{{if .Notice}}<table class="t" width="100%" cellspacing="1" cellpadding="6" border="0"><tr><td class="g">{{.Notice}}</td></tr></table>{{end}}
+{{if .Problem}}<table class="t" width="100%" cellspacing="1" cellpadding="6" border="0"><tr><td class="r"><b>Error:</b> {{.Problem}}</td></tr></table>{{end}}{{end}}
 
-{{define "end"}}<div id="foot" class="dim">hi network</div></div></body></html>{{end}}
+{{define "end"}}</td></tr><tr><td bgcolor="#d4dde6" align="center" style="border-top:1px solid #23405c;padding:5px"><span class="s">The hi network. All times are UTC.</span></td></tr></table></center></body></html>{{end}}
+
+{{define "table"}}<table class="t" width="100%" cellspacing="1" cellpadding="5" border="0">{{end}}
 {{define "csrf"}}<input type="hidden" name="csrf" value="{{.CSRF}}">{{end}}
-{{define "state"}}{{if .Suspended}}suspended{{else if .Online}}online{{else}}offline{{end}}{{end}}
+{{define "state"}}{{if .Suspended}}<span class="sus">suspended</span>{{else if .Online}}<span class="on">online</span>{{else}}<span class="off">offline</span>{{end}}{{end}}
 
-{{define "message"}}{{template "top" .}}<p>{{.D}}</p>{{template "end" .}}{{end}}
+{{define "message"}}{{template "top" .}}{{template "table"}}<tr><td class="h">Message</td></tr><tr><td class="a" align="center"><br>{{.D}}<br><br></td></tr></table>{{template "end" .}}{{end}}
 
-{{define "login"}}{{template "top" .}}<form class="box" method="post" action="/login">{{template "csrf" .}}<input type="hidden" name="next" value="{{.D.Next}}">
-<label for="u">Username</label><input type="text" id="u" name="username" value="{{.D.Username}}">
-<label for="p">Password</label><input type="password" id="p" name="password">
-<p><button>Sign in</button></p></form><p>New here? <a href="/register?next={{.D.Next}}">Create an account</a></p>{{template "end" .}}{{end}}
+{{define "login"}}{{template "top" .}}<form method="post" action="/login">{{template "csrf" .}}<input type="hidden" name="next" value="{{.D.Next}}">
+{{template "table"}}<tr><td class="h" colspan="2">Please log in</td></tr>
+<tr><td class="a" width="35%" align="right">Username:</td><td class="b"><input class="x" type="text" name="username" size="28" value="{{.D.Username}}"></td></tr>
+<tr><td class="a" align="right">Password:</td><td class="b"><input class="x" type="password" name="password" size="28"></td></tr>
+<tr><td class="a" colspan="2" align="center"><input class="btn" type="submit" value="Log In"></td></tr></table></form>
+<p align="center">Not a member yet? <a class="btn" href="/register?next={{.D.Next}}">Register</a></p>{{template "end" .}}{{end}}
 
-{{define "register"}}{{template "top" .}}<form class="box" method="post" action="/register">{{template "csrf" .}}<input type="hidden" name="next" value="{{.D.Next}}">
-<label for="u">Username</label><input type="text" id="u" name="username" value="{{.D.Username}}">
-<div class="dim">Public: shown on the forum and on whois.hi.</div>
-<label for="p">Password, at least 8 characters</label><input type="password" id="p" name="password">
-<label for="a">Password again</label><input type="password" id="a" name="again">
-<p><button>Create account</button></p></form><p>Already registered? <a href="/login?next={{.D.Next}}">Sign in</a></p>{{template "end" .}}{{end}}
+{{define "register"}}{{template "top" .}}<form method="post" action="/register">{{template "csrf" .}}<input type="hidden" name="next" value="{{.D.Next}}">
+{{template "table"}}<tr><td class="h" colspan="2">Registration</td></tr>
+<tr><td class="a" width="35%" align="right">Username:</td><td class="b"><input class="x" type="text" name="username" size="28" maxlength="20" value="{{.D.Username}}"><br><span class="s">Public: shown on the forum and on whois.hi</span></td></tr>
+<tr><td class="a" align="right">Password:</td><td class="b"><input class="x" type="password" name="password" size="28"><br><span class="s">At least 8 characters</span></td></tr>
+<tr><td class="a" align="right">Password again:</td><td class="b"><input class="x" type="password" name="again" size="28"></td></tr>
+<tr><td class="a" colspan="2" align="center"><input class="btn" type="submit" value="Register"></td></tr></table></form>
+<p align="center">Already a member? <a class="btn" href="/login?next={{.D.Next}}">Log In</a></p>{{template "end" .}}{{end}}
 
 {{define "account"}}{{template "top" .}}{{$c := .CSRF}}
-<h2>Domains</h2>
-{{if .D.Domains}}<table><tr><th>Domain</th><th>Registered</th><th>State</th><th></th></tr>
-{{range .D.Domains}}<tr><td><a href="hi://{{.Name}}/">{{.Name}}</a></td><td>{{date .Created}}</td><td>{{template "state" .}}</td>
-<td>{{if not .Suspended}}<form class="in" method="post" action="/release"><input type="hidden" name="csrf" value="{{$c}}"><input type="hidden" name="domain" value="{{.Name}}"><button class="plain">Release</button></form>{{end}}</td></tr>{{end}}</table>
-{{else}}<p>You have no domains yet.</p>{{end}}
-<form class="box" method="post" action="/claim">{{template "csrf" .}}<label for="d">Claim a domain (.hi, .wd or .qqq), up to {{.D.Max}}</label><input type="text" id="d" name="domain" placeholder="hello.hi"> <button>Claim</button></form>
-<h2>Linked proxy apps</h2>
-{{if .D.Devices}}<table><tr><th>App</th><th>Linked</th><th>State</th><th></th></tr>
-{{range .D.Devices}}<tr><td>{{.Name}}</td><td>{{date .Created}}</td><td>{{if .Online}}connected{{else}}last seen {{date .Seen}}{{end}}</td>
-<td><form class="in" method="post" action="/unlink"><input type="hidden" name="csrf" value="{{$c}}"><input type="hidden" name="id" value="{{.ID}}"><button class="plain">Unlink</button></form></td></tr>{{end}}</table>{{else}}<p>No proxy app is linked.</p>{{end}}
-<p><a href="/link">Link a proxy app</a></p>
-<h2>Change password</h2><form class="box" method="post" action="/password">{{template "csrf" .}}
-<label for="o">Current password</label><input type="password" id="o" name="old">
-<label for="p">New password</label><input type="password" id="p" name="password">
-<label for="a">New password again</label><input type="password" id="a" name="again"><p><button>Change password</button></p></form>{{template "end" .}}{{end}}
+{{template "table"}}<tr><td class="h" colspan="4">My domains</td></tr><tr><th>Domain</th><th>Registered</th><th>Status</th><th>Action</th></tr>
+{{range .D.Domains}}<tr><td class="a"><a href="hi://{{.Name}}/"><b>{{.Name}}</b></a></td><td class="b">{{date .Created}}</td><td class="a">{{template "state" .}}</td><td class="b">{{if not .Suspended}}{{button $c "/release" "Release" "domain" .Name}}{{end}}&nbsp;</td></tr>
+{{else}}<tr><td class="a" colspan="4">You have no domains yet.</td></tr>{{end}}
+<tr><td class="b" colspan="4"><form method="post" action="/claim">{{template "csrf" .}}Claim a domain: <input class="x" type="text" name="domain" size="24"> <input class="btn" type="submit" value="Claim"> <span class="s">For example hello.hi. Use .hi, .wd or .qqq; up to {{.D.Max}} each.</span></form></td></tr></table>
+{{template "table"}}<tr><td class="h" colspan="4">Linked proxy apps</td></tr><tr><th>App</th><th>Linked</th><th>Status</th><th>Action</th></tr>
+{{range .D.Devices}}<tr><td class="a"><b>{{.Name}}</b></td><td class="b">{{date .Created}}</td><td class="a">{{if .Online}}<span class="on">connected</span>{{else}}<span class="off">last seen {{date .Seen}}</span>{{end}}</td><td class="b">{{button $c "/unlink" "Unlink" "id" .ID}}</td></tr>
+{{else}}<tr><td class="a" colspan="4">No proxy app is linked.</td></tr>{{end}}
+<tr><td class="b" colspan="4"><a class="btn" href="/link">Link a proxy app</a></td></tr></table>
+<form method="post" action="/password">{{template "csrf" .}}{{template "table"}}<tr><td class="h" colspan="2">Change password</td></tr>
+<tr><td class="a" width="35%" align="right">Current password:</td><td class="b"><input class="x" type="password" name="old" size="28"></td></tr>
+<tr><td class="a" align="right">New password:</td><td class="b"><input class="x" type="password" name="password" size="28"></td></tr>
+<tr><td class="a" align="right">New password again:</td><td class="b"><input class="x" type="password" name="again" size="28"></td></tr>
+<tr><td class="a" colspan="2" align="center"><input class="btn" type="submit" value="Change Password"></td></tr></table></form>{{template "end" .}}{{end}}
 
-{{define "link"}}{{template "top" .}}{{if .D}}<form class="box" method="post" action="/link">{{template "csrf" .}}<input type="hidden" name="code" value="{{.D.Code}}"><input type="hidden" name="confirm" value="yes">
-<p>Link <b>{{.D.Device}}</b> to <b>{{.User.Username}}</b>? It will be able to claim and serve domains in your name. Only continue if you started this yourself.</p><button>Link this app</button> <a href="/">Cancel</a></form>
-{{else}}<form class="box" method="post" action="/link">{{template "csrf" .}}<label for="c">Code shown by the proxy app</label><input type="text" id="c" name="code" placeholder="ABCD-2345"> <button>Continue</button></form>{{end}}{{template "end" .}}{{end}}
+{{define "link"}}{{template "top" .}}{{template "table"}}<tr><td class="h">Proxy app</td></tr>
+{{if .D}}<tr><td class="a">Link <b>{{.D.Device}}</b> to <b>{{.User.Username}}</b>? It will be able to claim and serve domains in your name.<br><br><b>Only continue if you started this yourself.</b></td></tr>
+<tr><td class="b" align="center">{{button .CSRF "/link" "Link this app" "code" .D.Code "confirm" "yes"}} <a class="btn" href="/">Cancel</a></td></tr>
+{{else}}<tr><td class="a"><form method="post" action="/link">{{template "csrf" .}}Code shown by the proxy app: <input class="x" type="text" name="code" size="14"> <input class="btn" type="submit" value="Continue"> <span class="s">Looks like ABCD-2345</span></form></td></tr>{{end}}</table>{{template "end" .}}{{end}}
 
-{{define "authorize"}}{{template "top" .}}<form class="box" method="post" action="/authorize">{{template "csrf" .}}<input type="hidden" name="state" value="{{.D}}">
-<p>Use <b>{{.User.Username}}</b> on forum.hi? The forum will show your username and your domains.</p><button>Link and continue</button> <a href="hi://forum.hi/">Cancel</a></form>{{template "end" .}}{{end}}
+{{define "authorize"}}{{template "top" .}}{{template "table"}}<tr><td class="h">forum.hi</td></tr>
+<tr><td class="a">Use <b>{{.User.Username}}</b> on forum.hi? The forum will show your username and your domains.</td></tr>
+<tr><td class="b" align="center">{{button .CSRF "/authorize" "Link and continue" "state" .D}} <a class="btn" href="hi://forum.hi/">Cancel</a></td></tr></table>{{template "end" .}}{{end}}
 
-{{define "whois"}}{{template "top" .}}<form class="box" method="get" action="/"><input type="text" name="q" value="{{.D.Q}}" placeholder="hello.hi"> <button>Look up</button></form>
-{{if .D.Builtin}}<p><b>{{.D.Name}}</b> is run by the central server.</p>
-{{else if .D.Found}}{{with .D.Found}}<table><tr><th>Domain</th><td><a href="hi://{{.Name}}/">{{.Name}}</a></td></tr><tr><th>Owner</th><td><a href="hi://forum.hi/user/{{.Owner}}">{{.Owner}}</a></td></tr><tr><th>Registered</th><td>{{date .Created}} UTC</td></tr><tr><th>State</th><td>{{template "state" .}}</td></tr></table>{{end}}
-{{else if .D.Name}}<p>Nobody owns <b>{{.D.Name}}</b>.</p>{{end}}
-{{if .D.Recent}}<h2>Newest domains</h2><table><tr><th>Domain</th><th>Owner</th><th>Registered</th><th>State</th></tr>{{range .D.Recent}}<tr><td><a href="/{{.Name}}">{{.Name}}</a></td><td>{{.Owner}}</td><td>{{date .Created}}</td><td>{{template "state" .}}</td></tr>{{end}}</table>{{end}}{{template "end" .}}{{end}}
+{{define "whois"}}{{template "top" .}}<form method="get" action="/">{{template "table"}}<tr><td class="h">Domain lookup</td></tr><tr><td class="a" align="center">Domain: <input class="x" type="text" name="q" size="30" value="{{.D.Q}}"> <input class="btn" type="submit" value="Look Up"></td></tr></table></form>
+{{if .D.Builtin}}{{template "table"}}<tr><td class="a"><b>{{.D.Name}}</b> is run by the central server.</td></tr></table>
+{{else if .D.Found}}{{with .D.Found}}{{template "table"}}<tr><td class="h" colspan="2">Record for {{.Name}}</td></tr>
+<tr><td class="a" width="30%">Domain</td><td class="b"><a href="hi://{{.Name}}/">{{.Name}}</a></td></tr><tr><td class="a">Owner</td><td class="b"><b><a href="hi://forum.hi/user/{{.Owner}}">{{.Owner}}</a></b></td></tr>
+<tr><td class="a">Registered</td><td class="b">{{date .Created}}</td></tr><tr><td class="a">Status</td><td class="b">{{template "state" .}}</td></tr></table>{{end}}
+{{else if .D.Name}}{{template "table"}}<tr><td class="a">Nobody owns <b>{{.D.Name}}</b>.</td></tr></table>{{end}}
+{{if .D.Recent}}{{template "table"}}<tr><td class="h" colspan="4">Newest domains</td></tr><tr><th>Domain</th><th>Owner</th><th>Registered</th><th>Status</th></tr>
+{{range .D.Recent}}<tr><td class="a"><a href="/{{.Name}}"><b>{{.Name}}</b></a></td><td class="b">{{.Owner}}</td><td class="a">{{date .Created}}</td><td class="b">{{template "state" .}}</td></tr>{{end}}</table>{{end}}{{template "end" .}}{{end}}
 
-{{define "threads"}}<table><tr><th>Thread</th><th>Started by</th><th>Replies</th><th>Last post</th></tr>{{range .}}<tr><td>{{if .Pinned}}<b>Pinned:</b> {{end}}<a href="/thread/{{.ID}}">{{.Title}}</a>{{if .Locked}} <span class="dim">(locked)</span>{{end}}</td><td><a href="/user/{{.Author}}">{{.Author}}</a></td><td>{{.Replies}}</td><td>{{date .Updated}}</td></tr>{{end}}</table>{{end}}
-{{define "pages"}}<p>{{if .Prev}}<a href="?page={{.Prev}}">Previous page</a> {{end}}{{if .Next}}<a href="?page={{.Next}}">Next page</a>{{end}}</p>{{end}}
+{{define "threads"}}<tr><th>Topic</th><th width="110">Author</th><th width="50">Replies</th><th width="130">Last post</th></tr>
+{{range .}}<tr><td class="a">{{if .Pinned}}<b>Sticky:</b> {{end}}<a href="/thread/{{.ID}}"><b>{{.Title}}</b></a>{{if .Locked}} <span class="s">[locked]</span>{{end}}</td><td class="b"><a href="/user/{{.Author}}">{{.Author}}</a></td><td class="a" align="center">{{.Replies}}</td><td class="b"><span class="s">{{date .Updated}}</span></td></tr>{{end}}{{end}}
+{{define "pages"}}{{if or .Prev .Next}}<p>{{if .Prev}}<a class="btn" href="?page={{.Prev}}">&lt;&lt; Previous</a> {{end}}{{if .Next}}<a class="btn" href="?page={{.Next}}">Next &gt;&gt;</a>{{end}}</p>{{end}}{{end}}
 
-{{define "forum"}}{{template "top" .}}<table><tr><th>Board</th><th>Threads</th><th>Posts</th></tr>{{range .D.Boards}}<tr><td><a href="/board/{{.ID}}">{{.Name}}</a><div class="dim">{{.About}}</div></td><td>{{.Threads}}</td><td>{{.Posts}}</td></tr>{{end}}</table>
-{{if .D.Recent}}<h2>Recent threads</h2>{{template "threads" .D.Recent}}{{end}}
-{{if .User.Admin}}<h2>Add a board</h2><form class="box" method="post" action="/boards">{{template "csrf" .}}<label for="n">Name</label><input type="text" id="n" name="name"><label for="b">Description</label><input type="text" id="b" name="about"><p><button>Add board</button></p></form>{{end}}{{template "end" .}}{{end}}
+{{define "forum"}}{{template "top" .}}{{template "table"}}<tr><td class="h" colspan="3">Boards</td></tr><tr><th>Board</th><th width="60">Topics</th><th width="60">Posts</th></tr>
+{{range .D.Boards}}<tr><td class="a"><a href="/board/{{.ID}}"><b>{{.Name}}</b></a><br><span class="s">{{.About}}</span></td><td class="b" align="center">{{.Threads}}</td><td class="a" align="center">{{.Posts}}</td></tr>{{end}}</table>
+{{if .D.Recent}}{{template "table"}}<tr><td class="h" colspan="4">Latest topics</td></tr>{{template "threads" .D.Recent}}</table>{{end}}
+{{template "table"}}<tr><td class="h">Statistics</td></tr><tr><td class="a"><span class="s">Our members have made <b>{{.D.Posts}}</b> posts. We have <b>{{.D.Users}}</b> registered members.{{if .D.Newest}} The newest member is <b><a href="/user/{{.D.Newest}}">{{.D.Newest}}</a></b>.{{end}}</span></td></tr></table>{{template "end" .}}{{end}}
 
-{{define "board"}}{{template "top" .}}<p><a href="/">All boards</a> <span class="dim">{{.D.Board.About}}</span></p>{{if .D.Threads}}{{template "threads" .D.Threads}}{{template "pages" .D}}{{else}}<p>No threads yet.</p>{{end}}
-{{if .User}}<h2>New thread</h2><form class="box" method="post" action="/board/{{.D.Board.ID}}">{{template "csrf" .}}<label for="t">Title</label><input type="text" id="t" name="title" maxlength="120"><label for="b">Message</label><textarea id="b" name="body"></textarea><p><button>Post thread</button></p></form>{{else}}<p><a href="/login">Sign in with your hi account</a> to post.</p>{{end}}{{template "end" .}}{{end}}
+{{define "board"}}{{template "top" .}}<p><a href="/">Forum Index</a> &raquo; <b>{{.D.Board.Name}}</b> <span class="s">{{.D.Board.About}}</span></p>
+{{template "table"}}{{if .D.Threads}}{{template "threads" .D.Threads}}{{else}}<tr><td class="a">There are no topics yet.</td></tr>{{end}}</table>{{template "pages" .D}}
+{{if .User}}<form method="post" action="/board/{{.D.Board.ID}}">{{template "csrf" .}}{{template "table"}}<tr><td class="h" colspan="2">Post a new topic</td></tr>
+<tr><td class="a" width="20%" align="right">Subject:</td><td class="b"><input class="x" type="text" name="title" size="60" maxlength="120"></td></tr>
+<tr><td class="a" align="right" valign="top">Message:</td><td class="b"><textarea name="body" rows="9" cols="62"></textarea></td></tr>
+<tr><td class="a" colspan="2" align="center"><input class="btn" type="submit" value="Post Topic"></td></tr></table></form>
+{{else}}<p><a class="btn" href="/login">Log In</a> with your hi account to post.</p>{{end}}{{template "end" .}}{{end}}
 
-{{define "thread"}}{{template "top" .}}{{$p := .}}{{$mod := .User.Mod}}<p><a href="/board/{{.D.Thread.BoardID}}">{{.D.Thread.Board}}</a>{{if .D.Thread.Locked}} <span class="dim">This thread is locked.</span>{{end}}</p>
-{{if $mod}}<form class="in" method="post" action="/thread/{{.D.Thread.ID}}/mod">{{template "csrf" .}}<button class="plain" name="do" value="{{if .D.Thread.Pinned}}unpin{{else}}pin{{end}}">{{if .D.Thread.Pinned}}Unpin{{else}}Pin{{end}}</button> <button class="plain" name="do" value="{{if .D.Thread.Locked}}unlock{{else}}lock{{end}}">{{if .D.Thread.Locked}}Unlock{{else}}Lock{{end}}</button> <button class="plain" name="do" value="delete">Delete thread</button></form>{{end}}
-{{range .D.Posts}}<div class="box" id="p{{.ID}}"><b><a href="/user/{{.Author}}">{{.Author}}</a></b> <span class="dim">{{if eq .Role "admin"}}administrator, {{else if eq .Role "mod"}}moderator, {{end}}{{date .Created}}</span>
-{{if .Removed}}<div class="body dim">This post was removed.</div>{{else}}<div class="body">{{link .Body}}</div>{{if $p.User}}{{if or $mod (eq $p.User.Username .Author)}}<form method="post" action="/post/{{.ID}}/remove">{{template "csrf" $p}}<button class="plain">Remove</button></form>{{end}}{{end}}{{end}}</div>{{end}}
-{{template "pages" .D}}
-{{if not .User}}<p><a href="/login">Sign in with your hi account</a> to reply.</p>{{else if or $mod (not .D.Thread.Locked)}}<h2>Reply</h2><form class="box" method="post" action="/thread/{{.D.Thread.ID}}">{{template "csrf" .}}<textarea name="body"></textarea><p><button>Post reply</button></p></form>{{end}}{{template "end" .}}{{end}}
+{{define "thread"}}{{template "top" .}}{{$p := .}}{{$c := .CSRF}}{{$mod := .User.Mod}}{{$m := printf "/thread/%d/mod" .D.Thread.ID}}
+<p><a href="/">Forum Index</a> &raquo; <a href="/board/{{.D.Thread.BoardID}}">{{.D.Thread.Board}}</a>{{if .D.Thread.Locked}} &nbsp; <b>This thread is locked.</b>{{end}}</p>
+{{if $mod}}{{template "table"}}<tr><td class="g">Moderate: {{if .D.Thread.Pinned}}{{button $c $m "Unstick" "do" "unpin"}}{{else}}{{button $c $m "Make Sticky" "do" "pin"}}{{end}} {{if .D.Thread.Locked}}{{button $c $m "Unlock" "do" "unlock"}}{{else}}{{button $c $m "Lock" "do" "lock"}}{{end}} {{button $c $m "Delete Topic" "do" "delete"}}</td></tr></table>{{end}}
+{{template "table"}}<tr><th width="140">Author</th><th>Message</th></tr>
+{{range .D.Posts}}<tr><td class="b" valign="top"><a name="p{{.ID}}"></a><a href="/user/{{.Author}}"><b>{{.Author}}</b></a><br><span class="s">{{if eq .Role "admin"}}<font color="#bb0000"><b>Administrator</b></font>{{else if eq .Role "mod"}}<font color="#007700"><b>Moderator</b></font>{{else}}Member{{end}}{{if .Banned}} (banned){{end}}<br><br>Posts: {{.Posts}}<br>Joined: {{date .Joined}}</span></td>
+<td class="a" valign="top"><table width="100%" cellspacing="0" cellpadding="0" border="0"><tr><td><span class="s">Posted: {{date .Created}}</span></td><td align="right">{{if and $p.User (not .Removed)}}{{if or $mod (eq $p.User.Username .Author)}}{{button $c (printf "/post/%d/remove" .ID) "Remove"}}{{end}}{{end}}&nbsp;</td></tr></table><hr size="1" noshade>
+{{if .Removed}}<i>This post was removed.</i>{{else}}{{link .Body}}{{end}}<br><br></td></tr>{{end}}</table>{{template "pages" .D}}
+{{if not .User}}<p><a class="btn" href="/login">Log In</a> with your hi account to reply.</p>
+{{else if or $mod (not .D.Thread.Locked)}}<form method="post" action="/thread/{{.D.Thread.ID}}">{{template "csrf" .}}{{template "table"}}<tr><td class="h">Quick reply</td></tr><tr><td class="a" align="center"><textarea name="body" rows="7" cols="72"></textarea><br><br><input class="btn" type="submit" value="Post Reply"></td></tr></table></form>{{end}}{{template "end" .}}{{end}}
 
-{{define "profile"}}{{template "top" .}}<table><tr><th>Role</th><td>{{if eq .D.U.Role "admin"}}administrator{{else if eq .D.U.Role "mod"}}moderator{{else}}member{{end}}{{if .D.U.Banned}}, banned{{end}}</td></tr><tr><th>Joined</th><td>{{date .D.U.Created}}</td></tr><tr><th>Posts</th><td>{{.D.Posts}}</td></tr><tr><th>Domains</th><td>{{range .D.Domains}}<a href="hi://{{.Name}}/">{{.Name}}</a> ({{template "state" .}})<br>{{else}}none{{end}}</td></tr></table>{{template "end" .}}{{end}}
+{{define "profile"}}{{template "top" .}}{{template "table"}}<tr><td class="h" colspan="2">Profile of {{.D.U.Username}}</td></tr>
+<tr><td class="a" width="30%">Rank</td><td class="b">{{if eq .D.U.Role "admin"}}Administrator{{else if eq .D.U.Role "mod"}}Moderator{{else}}Member{{end}}{{if .D.U.Banned}} (banned){{end}}</td></tr>
+<tr><td class="a">Joined</td><td class="b">{{date .D.U.Created}}</td></tr><tr><td class="a">Posts</td><td class="b">{{.D.Posts}}</td></tr>
+<tr><td class="a" valign="top">Websites</td><td class="b">{{range .D.Domains}}<a href="hi://{{.Name}}/">{{.Name}}</a> ({{template "state" .}})<br>{{else}}none{{end}}</td></tr></table>{{template "end" .}}{{end}}
 
-{{define "admin"}}{{template "top" .}}{{$c := .CSRF}}<form class="box" method="get" action="/admin"><input type="text" name="q" value="{{.D.Q}}" placeholder="domain or username"> <button>Filter</button></form>
-<h2>Domains</h2><table><tr><th>Domain</th><th>Owner</th><th>State</th><th>Actions</th></tr>{{range .D.Domains}}<tr><td><a href="hi://{{.Name}}/">{{.Name}}</a></td><td>{{.Owner}}</td><td>{{template "state" .}}</td><td>
-<form class="in" method="post" action="/admin/domain"><input type="hidden" name="csrf" value="{{$c}}"><input type="hidden" name="domain" value="{{.Name}}"><button class="plain" name="do" value="{{if .Suspended}}restore{{else}}suspend{{end}}">{{if .Suspended}}Restore{{else}}Suspend{{end}}</button> <button class="plain" name="do" value="delete">Delete</button></form>
-<form class="in" method="post" action="/admin/domain"><input type="hidden" name="csrf" value="{{$c}}"><input type="hidden" name="domain" value="{{.Name}}"><input type="text" name="owner" placeholder="new owner"> <button class="plain" name="do" value="assign">Transfer</button></form></td></tr>{{else}}<tr><td colspan="4">None.</td></tr>{{end}}</table>
-<form class="box" method="post" action="/admin/domain">{{template "csrf" .}}Assign <input type="text" name="domain" placeholder="name.hi"> to <input type="text" name="owner" placeholder="username"> <button name="do" value="assign">Assign</button><div class="dim">Works for reserved names too.</div></form>
-<h2>Users</h2><table><tr><th>User</th><th>Role</th><th>Joined</th><th>Actions</th></tr>{{range .D.Users}}<tr><td>{{.Username}}{{if .Banned}} <span class="dim">(banned)</span>{{end}}</td><td>{{if eq .Role "mod"}}moderator{{else}}{{.Role}}{{end}}</td><td>{{date .Created}}</td><td>{{if ne .Role "admin"}}<form class="in" method="post" action="/admin/user"><input type="hidden" name="csrf" value="{{$c}}"><input type="hidden" name="id" value="{{.ID}}"><button class="plain" name="do" value="{{if eq .Role "mod"}}unmod{{else}}mod{{end}}">{{if eq .Role "mod"}}Remove moderator{{else}}Make moderator{{end}}</button> <button class="plain" name="do" value="{{if .Banned}}unban{{else}}ban{{end}}">{{if .Banned}}Unban{{else}}Ban{{end}}</button> <button class="plain" name="do" value="reset">Reset password</button></form>{{end}}</td></tr>{{end}}</table>
-<h2>Log</h2><table><tr><th>When</th><th>Who</th><th>What</th></tr>{{range .D.Log}}<tr><td>{{date .At}}</td><td>{{.Actor}}</td><td>{{.Action}}</td></tr>{{else}}<tr><td colspan="3">Nothing yet.</td></tr>{{end}}</table>{{template "end" .}}{{end}}
+{{define "announce"}}{{$c := .CSRF}}<tr><th>Announcement</th><th width="90">By</th><th width="130">Date</th><th width="80">Action</th></tr>
+{{range .L}}<tr><td class="a">{{link .Body}}</td><td class="b">{{.Author}}</td><td class="a"><span class="s">{{date .Created}}</span></td><td class="b">{{button $c "/announce/remove" "Remove" "id" .ID}}</td></tr>{{else}}<tr><td class="a" colspan="4">None.</td></tr>{{end}}
+<tr><td class="b" colspan="4"><form method="post" action="/announce"><input type="hidden" name="csrf" value="{{.CSRF}}"><input type="hidden" name="scope" value="{{.Scope}}"><input class="x" type="text" name="body" size="70" maxlength="300"> <input class="btn" type="submit" value="Announce"></form></td></tr>{{end}}
+
+{{define "panel"}}{{template "top" .}}
+{{if .User.Admin}}{{template "table"}}<tr><td class="h" colspan="4">Global announcements - shown on forum.hi, whois.hi and accounts.hi</td></tr>{{template "announce" (dict "CSRF" .CSRF "L" .Global "Scope" "global")}}</table>{{end}}
+{{template "table"}}<tr><td class="h" colspan="4">Forum announcements - shown on forum.hi only</td></tr>{{template "announce" (dict "CSRF" .CSRF "L" .Forum "Scope" "forum")}}</table>
+<p class="s">Up to {{.D}} of each kind, 300 characters long. They scroll at the top of every page.</p>
+{{if .User.Admin}}<form method="post" action="/boards">{{template "csrf" .}}{{template "table"}}<tr><td class="h" colspan="2">Add a board</td></tr>
+<tr><td class="a" width="25%" align="right">Name:</td><td class="b"><input class="x" type="text" name="name" size="30" maxlength="40"></td></tr><tr><td class="a" align="right">Description:</td><td class="b"><input class="x" type="text" name="about" size="60" maxlength="120"></td></tr>
+<tr><td class="a" colspan="2" align="center"><input class="btn" type="submit" value="Add Board"></td></tr></table></form>
+<p><a class="btn" href="hi://accounts.hi/admin">Manage users, moderators and domains</a></p>{{end}}{{template "end" .}}{{end}}
+
+{{define "admin"}}{{template "top" .}}{{$c := .CSRF}}<form method="get" action="/admin">{{template "table"}}<tr><td class="b">Domain or username: <input class="x" type="text" name="q" size="24" value="{{.D.Q}}"> <input class="btn" type="submit" value="Filter"> &nbsp; <a class="btn" href="hi://forum.hi/admin">Announcements</a></td></tr></table></form>
+{{template "table"}}<tr><td class="h" colspan="4">Domains</td></tr><tr><th>Domain</th><th>Owner</th><th>Status</th><th>Actions</th></tr>
+{{range .D.Domains}}<tr><td class="a"><a href="hi://{{.Name}}/"><b>{{.Name}}</b></a></td><td class="b">{{.Owner}}</td><td class="a">{{template "state" .}}</td><td class="b">{{if .Suspended}}{{button $c "/admin/domain" "Restore" "domain" .Name "do" "restore"}}{{else}}{{button $c "/admin/domain" "Suspend" "domain" .Name "do" "suspend"}}{{end}} {{button $c "/admin/domain" "Delete" "domain" .Name "do" "delete"}}
+<form class="one" method="post" action="/admin/domain"><input type="hidden" name="csrf" value="{{$c}}"><input type="hidden" name="domain" value="{{.Name}}"><input type="hidden" name="do" value="assign"> to: <input class="x" type="text" name="owner" size="12"> <input class="btn" type="submit" value="Transfer"></form></td></tr>{{else}}<tr><td class="a" colspan="4">None.</td></tr>{{end}}
+<tr><td class="g" colspan="4"><form method="post" action="/admin/domain">{{template "csrf" .}}<input type="hidden" name="do" value="assign">Assign domain <input class="x" type="text" name="domain" size="18"> to user <input class="x" type="text" name="owner" size="14"> <input class="btn" type="submit" value="Assign"> <span class="s">Works for reserved names too.</span></form></td></tr></table>
+{{template "table"}}<tr><td class="h" colspan="4">Users</td></tr><tr><th>User</th><th>Rank</th><th>Joined</th><th>Actions</th></tr>
+{{range .D.Users}}<tr><td class="a"><b>{{.Username}}</b>{{if .Banned}} <span class="sus">banned</span>{{end}}</td><td class="b">{{if eq .Role "mod"}}moderator{{else}}{{.Role}}{{end}}</td><td class="a"><span class="s">{{date .Created}}</span></td><td class="b">{{if ne .Role "admin"}}{{if eq .Role "mod"}}{{button $c "/admin/user" "Remove moderator" "id" .ID "do" "unmod"}}{{else}}{{button $c "/admin/user" "Make moderator" "id" .ID "do" "mod"}}{{end}} {{if .Banned}}{{button $c "/admin/user" "Unban" "id" .ID "do" "unban"}}{{else}}{{button $c "/admin/user" "Ban" "id" .ID "do" "ban"}}{{end}} {{button $c "/admin/user" "Reset password" "id" .ID "do" "reset"}}{{end}}&nbsp;</td></tr>{{end}}</table>
+{{template "table"}}<tr><td class="h" colspan="3">Log</td></tr><tr><th width="130">Date</th><th width="110">Who</th><th>What</th></tr>{{range .D.Log}}<tr><td class="a"><span class="s">{{date .At}}</span></td><td class="b">{{.Actor}}</td><td class="a">{{.Action}}</td></tr>{{else}}<tr><td class="a" colspan="3">Nothing yet.</td></tr>{{end}}</table>{{template "end" .}}{{end}}

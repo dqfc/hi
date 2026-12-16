@@ -9,6 +9,7 @@ import (
 	"embed"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"html/template"
 	"io"
 	"log"
@@ -58,7 +59,14 @@ func New(st *Store) (*Server, error) {
 	var err error
 	s.tmpl, err = template.New("").Funcs(template.FuncMap{
 		"date": func(t int64) string { return time.Unix(t, 0).UTC().Format("2 Jan 2006 15:04") },
-		"link": linkify,
+		"link": linkify, "button": button,
+		"dict": func(kv ...any) map[string]any {
+			m := map[string]any{}
+			for i := 0; i+1 < len(kv); i += 2 {
+				m[kv[i].(string)] = kv[i+1]
+			}
+			return m
+		},
 	}).ParseFS(tmplFS, "tmpl/*.html")
 	if err != nil {
 		return nil, err
@@ -155,6 +163,7 @@ type page struct {
 	Site, Title, CSRF string
 	User              *User
 	Notice, Problem   string
+	Global, Forum     []Announcement
 	D                 any
 }
 
@@ -175,6 +184,7 @@ func (s *Server) render(w http.ResponseWriter, r *http.Request, status int, name
 	if p.User == nil {
 		p.User = s.user(r)
 	}
+	s.announce(&p)
 	secure(w)
 	w.WriteHeader(status)
 	if err := s.tmpl.ExecuteTemplate(w, name, p); err != nil {
@@ -183,9 +193,37 @@ func (s *Server) render(w http.ResponseWriter, r *http.Request, status int, name
 }
 
 func (s *Server) message(w http.ResponseWriter, status int, site, title, text string) {
+	p := page{Site: site, Title: title, D: text}
+	if builtin[site] {
+		s.announce(&p)
+	}
 	secure(w)
 	w.WriteHeader(status)
-	s.tmpl.ExecuteTemplate(w, "message", page{Site: site, Title: title, D: text})
+	s.tmpl.ExecuteTemplate(w, "message", p)
+}
+
+// announce adds the announcements that belong on the page's site.
+func (s *Server) announce(p *page) {
+	var err error
+	if p.Global, err = s.st.Announcements(scopeGlobal); err == nil && p.Site == "forum.hi" {
+		p.Forum, err = s.st.Announcements(scopeForum)
+	}
+	if err != nil {
+		log.Printf("announcements: %v", err)
+	}
+}
+
+// button renders a form holding a single submit button. Each action gets its own
+// form because old browsers mishandle the value of a <button>.
+func button(csrf, action, label string, fields ...any) template.HTML {
+	e := template.HTMLEscapeString
+	var b strings.Builder
+	b.WriteString(`<form class="one" method="post" action="` + e(action) + `"><input type="hidden" name="csrf" value="` + e(csrf) + `">`)
+	for i := 0; i+1 < len(fields); i += 2 {
+		b.WriteString(`<input type="hidden" name="` + e(fmt.Sprint(fields[i])) + `" value="` + e(fmt.Sprint(fields[i+1])) + `">`)
+	}
+	b.WriteString(`<input type="submit" class="btn" value="` + e(label) + `"></form>`)
+	return template.HTML(b.String())
 }
 
 // fail shows user errors as they are and hides the details of everything else.
@@ -277,7 +315,7 @@ func redirect(w http.ResponseWriter, to string) {
 
 var urlRE = regexp.MustCompile(`\b(?:hi|https?)://[^\s<>"']+[^\s<>"'.,;:!?)]`)
 
-// linkify escapes text and turns addresses into links.
+// linkify escapes text, turns addresses into links and keeps line breaks.
 func linkify(text string) template.HTML {
 	var b strings.Builder
 	last := 0
@@ -288,7 +326,7 @@ func linkify(text string) template.HTML {
 		last = m[1]
 	}
 	b.WriteString(template.HTMLEscapeString(text[last:]))
-	return template.HTML(b.String())
+	return template.HTML(strings.ReplaceAll(b.String(), "\n", "<br>\n"))
 }
 
 // ---- rate limiting ----

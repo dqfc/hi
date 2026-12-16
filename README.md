@@ -38,7 +38,8 @@ backups, starting at boot and disk limits.
 
 Open TCP port 8477 in the server's and the hosting provider's firewall. **Register
 at `hi://accounts.hi/register` straight away: the first account is the
-administrator.** The admin panel is `hi://accounts.hi/admin`.
+administrator.** Users, moderators and domains are managed at
+`hi://accounts.hi/admin`, announcements and boards at `hi://forum.hi/admin`.
 
 ## Building
 

@@ -1,30 +1,29 @@
-<!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><title>hi proxy</title>
+<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN" "http://www.w3.org/TR/html4/loose.dtd">
+<html><head><meta http-equiv="Content-Type" content="text/html; charset=utf-8"><title>hi proxy</title>
 {{if .Link}}<meta http-equiv="refresh" content="3;url=/">{{end}}
-<style>
-body{margin:0;background:#f4f2ec;color:#23211c;font:15px/1.5 "DejaVu Sans",Verdana,sans-serif}
-#bar{background:#173b45;color:#fff;padding:10px 0}.wrap{max-width:760px;margin:0 auto;padding:0 16px}
-h1{font-size:18px;margin:0}h2{font-size:17px;margin:26px 0 8px}
-table{border-collapse:collapse;width:100%;background:#fff}th,td{border:1px solid #d9d4c5;padding:7px 10px;text-align:left}th{background:#e9e5d9;font-size:13px}
-.box{background:#fff;border:1px solid #d9d4c5;padding:14px 16px;margin:12px 0}
-.ok,.bad{padding:10px 14px;margin:14px 0;border:1px solid}.ok{background:#e4f1e2;border-color:#8fb98a}.bad{background:#f9e3df;border-color:#cf8f84}
-input[type=text]{font:inherit;padding:5px;border:1px solid #a9a392;width:150px}input.n{width:70px}
-button{font:inherit;padding:5px 12px;background:#173b45;color:#fff;border:1px solid #173b45;cursor:pointer}button.plain{background:#fff;color:#23211c;border-color:#a9a392}
-form{display:inline}.code{font-size:26px;letter-spacing:3px;font-weight:bold}.dim{color:#6b6657;font-size:13px}
-</style></head><body><div id="bar"><div class="wrap"><h1>hi proxy</h1></div></div><div class="wrap">
-{{if .Notice}}<div class="ok">{{.Notice}}</div>{{end}}{{if .Problem}}<div class="bad">{{.Problem}}</div>{{end}}
-{{$k := .C.UIKey}}<h2>Account</h2>
-{{if .C.Token}}<div class="box">Linked to <b>{{.C.Username}}</b>. Central server: {{.Status}}. <a href="/">Refresh</a>
-<form method="post" action="/unlink"><input type="hidden" name="key" value="{{$k}}"><button class="plain">Unlink</button></form></div>
-<h2>Forwarded ports</h2>
-<table><tr><th>Port</th><th>Domain</th><th>State</th><th></th></tr>
-{{range .Rows}}<tr><td>{{.Port}}</td><td><b>{{.Domain}}</b></td><td>{{.State}}</td><td>
-<form method="post" action="/pause"><input type="hidden" name="key" value="{{$k}}"><input type="hidden" name="domain" value="{{.Domain}}"><button class="plain">{{if .Paused}}Resume{{else}}Pause{{end}}</button></form>
-<form method="post" action="/remove"><input type="hidden" name="key" value="{{$k}}"><input type="hidden" name="domain" value="{{.Domain}}"><button class="plain">Remove</button></form></td></tr>
-{{else}}<tr><td colspan="4">Nothing is forwarded yet.</td></tr>{{end}}</table>
-<div class="box"><form method="post" action="/add"><input type="hidden" name="key" value="{{$k}}">Port <input type="text" class="n" name="port" placeholder="8821"> on <input type="text" name="domain" placeholder="hello.hi"> <button>Claim and forward</button></form>
-<p class="dim">Domains end in .hi, .wd or .qqq. Everyone on the hi network will be able to open this port.</p>
-<form method="post" action="/check"><input type="hidden" name="key" value="{{$k}}"><input type="text" name="domain" placeholder="hello.hi"> <button class="plain">Check availability</button></form></div>
-{{else if .Link}}<div class="box"><p>In the hi browser, open <b>{{.Link.URL}}</b> and enter this code:</p><p class="code">{{.Link.Code}}</p><p class="dim">Waiting for you to approve it. The code is valid for 10 minutes.</p></div>
-{{else}}<div class="box"><p>Link this app to your hi account to start forwarding ports.</p><form method="post" action="/link"><input type="hidden" name="key" value="{{$k}}"><button>Link an account</button></form></div>{{end}}
-<p class="dim">Server {{.C.Server}}</p></div></body></html>
+<style type="text/css">
+body{margin:8px;background:#8fa6bd;font-family:Verdana,Arial,sans-serif;font-size:12px}td,th{font-size:12px}
+#page{background:#fff;border:1px solid #23405c}
+#logo{background:#1d4268;color:#fff;padding:10px 12px;border-bottom:3px solid #f0a020;font:bold 26px "Trebuchet MS",Arial,sans-serif}
+a.btn:link,a.btn:visited,input.btn{font-family:Tahoma,Verdana,sans-serif;font-size:11px;color:#000;background:#e4e4dc;border:2px outset #fff;padding:2px 8px;text-decoration:none;cursor:pointer}
+form{display:inline;margin:0}
+table.t{background:#23405c;margin-bottom:12px}table.t th{background:#2f6496;color:#fff;font-size:11px;text-align:left}
+table.t td.h{background:#1d4268;color:#ffd27a;font-weight:bold}table.t td.a{background:#eef2f6}table.t td.b{background:#dde5ed}
+table.t td.g{background:#fff3c8}table.t td.r{background:#ffd9cf}
+.s{font-size:10px;color:#444}input.x{font-family:Verdana,sans-serif;font-size:12px;border:2px inset #ddd}
+</style></head><body><center><table id="page" width="700" cellspacing="0" cellpadding="0" border="0"><tr><td id="logo">hi proxy</td></tr><tr><td style="padding:12px">
+{{$k := .C.UIKey}}{{define "t"}}<table class="t" width="100%" cellspacing="1" cellpadding="5" border="0">{{end}}
+{{if .Notice}}{{template "t"}}<tr><td class="g">{{.Notice}}</td></tr></table>{{end}}{{if .Problem}}{{template "t"}}<tr><td class="r"><b>Error:</b> {{.Problem}}</td></tr></table>{{end}}
+{{if .C.Token}}{{template "t"}}<tr><td class="h">Account</td></tr><tr><td class="a">Linked to <b>{{.C.Username}}</b>. Central server: <b>{{.Status}}</b>. &nbsp;<a class="btn" href="/">Refresh</a>
+<form method="post" action="/unlink"><input type="hidden" name="key" value="{{$k}}"><input class="btn" type="submit" value="Unlink"></form></td></tr></table>
+{{template "t"}}<tr><td class="h" colspan="4">Forwarded ports</td></tr><tr><th>Port</th><th>Domain</th><th>Status</th><th>Actions</th></tr>
+{{range .Rows}}<tr><td class="a">{{.Port}}</td><td class="b"><b>{{.Domain}}</b></td><td class="a">{{.State}}</td><td class="b">
+<form method="post" action="/pause"><input type="hidden" name="key" value="{{$k}}"><input type="hidden" name="domain" value="{{.Domain}}"><input class="btn" type="submit" value="{{if .Paused}}Resume{{else}}Pause{{end}}"></form>
+<form method="post" action="/remove"><input type="hidden" name="key" value="{{$k}}"><input type="hidden" name="domain" value="{{.Domain}}"><input class="btn" type="submit" value="Remove"></form></td></tr>
+{{else}}<tr><td class="a" colspan="4">Nothing is forwarded yet.</td></tr>{{end}}</table>
+{{template "t"}}<tr><td class="h">Add a port</td></tr><tr><td class="a"><form method="post" action="/add"><input type="hidden" name="key" value="{{$k}}">Port: <input class="x" type="text" name="port" size="6"> Domain: <input class="x" type="text" name="domain" size="22"> <input class="btn" type="submit" value="Claim and Forward"></form><br>
+<span class="s">For example 8821 and hello.hi. Use .hi, .wd or .qqq. Everyone on the hi network will be able to open this port.</span></td></tr>
+<tr><td class="b"><form method="post" action="/check"><input type="hidden" name="key" value="{{$k}}">Is this domain free? <input class="x" type="text" name="domain" size="22"> <input class="btn" type="submit" value="Check"></form></td></tr></table>
+{{else if .Link}}{{template "t"}}<tr><td class="h">Link an account</td></tr><tr><td class="a" align="center">In the hi browser, open <b>{{.Link.URL}}</b> and enter this code:<br><br><font size="6"><b>{{.Link.Code}}</b></font><br><br><span class="s">Waiting for you to approve it. The code is valid for 10 minutes.</span></td></tr></table>
+{{else}}{{template "t"}}<tr><td class="h">Link an account</td></tr><tr><td class="a">Link this app to your hi account to start forwarding ports.<br><br><form method="post" action="/link"><input type="hidden" name="key" value="{{$k}}"><input class="btn" type="submit" value="Link an Account"></form></td></tr></table>{{end}}
+<span class="s">Central server: {{.C.Server}}</span></td></tr></table></center></body></html>

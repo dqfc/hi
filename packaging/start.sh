@@ -10,7 +10,11 @@ if [ -f data/hi.pid ] && [ "$(readlink "/proc/$(cat data/hi.pid)/exe")" = "$(pwd
 fi
 setsid ./hi-server "$@" </dev/null >/dev/null 2>data/start-error.txt &
 echo $! > data/hi.pid
-sleep 1
+for _ in $(seq 20); do
+  sleep 0.5
+  kill -0 "$(cat data/hi.pid)" 2>/dev/null || break
+  (: </dev/tcp/127.0.0.1/8477) 2>/dev/null && break
+done
 if kill -0 "$(cat data/hi.pid)" 2>/dev/null; then
   # From here on the program writes its own, size-limited log.
   echo "Running on port 8477. Log: data/hi.log"
