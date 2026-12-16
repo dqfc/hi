@@ -108,6 +108,19 @@ def branding():
          (r'(?<="startup\.homepage_welcome_url",")[^"]*', "hi://accounts.hi/register"),
          (r'(?<="startup\.homepage_override_url",")[^"]*', ""),
          (r'(?<="app\.releaseNotesURL", ")[^"]*', "hi://forum.hi/"))
+    # Ordinary websites expect a Firefox-like user agent, as Pale Moon sends.
+    with open(p("pref", "palemoon-branding.js"), "a") as f:
+        f.write('\npref("general.useragent.compatMode", 2);\n'
+                'pref("general.useragent.compatMode.gecko", true);\n'
+                'pref("general.useragent.compatMode.firefox", true);\n'
+                'pref("general.useragent.compatMode.version", "140.0");\n')
+    path = os.path.join(PM, "locales", "generic", "profile", "bookmarks.html.in")
+    links = ("Forum", "forum"), ("Whois", "whois"), ("My Account", "accounts")
+    text = open(path, encoding="utf-8").read()
+    text = re.sub(r"(    <DL><p>\n)(?: +<DT><A HREF=.*\n)+", lambda m: m.group(1) + "".join(
+        '        <DT><A HREF="hi://%s.hi/">%s</A>\n' % (host, name) for name, host in links), text)
+    with open(path, "w", encoding="utf-8", newline="\n") as f:
+        f.write(text)
     with open(p("license.txt"), "w") as f:
         f.write("%s is a modified version of the Pale Moon web browser.\n"
                 "It is not made or endorsed by Moonchild Productions.\n\n"
