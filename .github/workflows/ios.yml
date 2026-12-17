@@ -1,0 +1,47 @@
+# Builds Hi Browser for iOS and opens the live hi network with it in a
+# simulator. The .ipa is unsigned: Apple requires the person installing it to
+# sign it with their own Apple account. Start it from the Actions tab.
+name: iOS browser
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: mobile/ios
+    steps:
+      - uses: actions/checkout@v4
+      - name: Make the Xcode project
+        run: |
+          command -v xcodegen || brew install xcodegen
+          xcodegen
+      - name: Build for iPhone and iPad
+        run: |
+          xcodebuild -project HiBrowser.xcodeproj -scheme HiBrowser -configuration Release -destination 'generic/platform=iOS' \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO -quiet build
+          mkdir -p out/Payload && cp -R build/Build/Products/Release-iphoneos/HiBrowser.app out/Payload/
+          cd out && zip -qry hi-browser-1.1.0-ios-unsigned.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with: {name: hi-browser-ios, path: mobile/ios/out/*.ipa, if-no-files-found: error}
+      - name: Open hi sites in a simulator
+        run: |
+          mkdir -p shots
+          id=$(xcrun simctl list devices available -j | python3 -c "import json,sys; print([d['udid'] for r,l in sorted(json.load(sys.stdin)['devices'].items()) if 'iOS' in r for d in l if d['name'].startswith('iPhone')][-1])")
+          xcrun simctl boot "$id" && xcrun simctl bootstatus "$id" -b
+          r=0
+          set -o pipefail
+          xcodebuild -project HiBrowser.xcodeproj -scheme HiBrowser -destination "id=$id" -derivedDataPath build \
+            -parallel-testing-enabled NO test 2>&1 | tee shots/test.txt | grep -E "error:|Test Case|\*\* " || r=1
+          xcrun simctl install "$id" build/Build/Products/Debug-iphonesimulator/HiBrowser.app || true
+          for s in search forum; do
+            xcrun simctl launch --terminate-running-process "$id" network.hi.browser -open "hi://$s.hi/" || true
+            sleep 15
+            xcrun simctl io "$id" screenshot "shots/$s.png" || true
+          done
+          exit $r
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: ios-test, path: mobile/ios/shots/}

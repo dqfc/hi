@@ -5,3 +5,13 @@
 /browser/obj-*/
 /browser/build.*
 !/browser/build-*.sh
+/mobile/android/.gradle/
+/mobile/android/out/
+/mobile/android/shots/
+/mobile/android/build/
+/mobile/android/app/build/
+/mobile/ios/HiBrowser.xcodeproj/
+/mobile/ios/Info.plist
+/mobile/ios/build/
+/mobile/ios/out/
+/mobile/ios/shots/

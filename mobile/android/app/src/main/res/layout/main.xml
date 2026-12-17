@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:orientation="vertical" android:layout_width="match_parent" android:layout_height="match_parent">
+  <LinearLayout android:orientation="horizontal" android:layout_width="match_parent"
+      android:layout_height="wrap_content" android:background="#e4ebee" android:gravity="center_vertical">
+    <Button android:id="@+id/back" style="?android:attr/buttonBarButtonStyle" android:minWidth="44dp"
+        android:layout_width="44dp" android:layout_height="48dp" android:text="&#9664;" android:contentDescription="Back"/>
+    <EditText android:id="@+id/address" android:layout_width="0dp" android:layout_weight="1"
+        android:layout_height="48dp" android:inputType="textUri" android:imeOptions="actionGo" android:singleLine="true"
+        android:selectAllOnFocus="true" android:textSize="15sp" android:hint="Address or search" android:importantForAutofill="no"/>
+    <Button android:id="@+id/reload" style="?android:attr/buttonBarButtonStyle" android:minWidth="44dp"
+        android:layout_width="44dp" android:layout_height="48dp" android:text="&#8635;" android:contentDescription="Reload"/>
+    <Button android:id="@+id/menu" style="?android:attr/buttonBarButtonStyle" android:minWidth="44dp"
+        android:layout_width="44dp" android:layout_height="48dp" android:text="&#9776;" android:contentDescription="Menu"/>
+  </LinearLayout>
+  <ProgressBar android:id="@+id/progress" style="?android:attr/progressBarStyleHorizontal"
+      android:layout_width="match_parent" android:layout_height="3dp" android:max="100"/>
+  <WebView android:id="@+id/web" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"/>
+</LinearLayout>
