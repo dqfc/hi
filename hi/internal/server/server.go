@@ -32,6 +32,8 @@ var tmplFS embed.FS
 type Server struct {
 	st    *Store
 	ix    *Index
+	im    *Images
+	vid   *Videos
 	reg   *registry
 	lim   *limiter
 	tmpl  *template.Template
@@ -41,7 +43,7 @@ type Server struct {
 
 	mu    sync.Mutex
 	links map[string]*linkReq // pending device links by code
-	codes map[string]authCode // forum sign-in codes
+	codes map[string]authCode // sign-in codes for forum.hi, img.hi and hosehbo.hi
 }
 
 type linkReq struct {
@@ -52,16 +54,17 @@ type linkReq struct {
 
 type authCode struct {
 	user    int64
+	site    string
 	state   string
 	expires time.Time
 }
 
-func New(st *Store, ix *Index) (*Server, error) {
-	s := &Server{st: st, ix: ix, reg: newRegistry(), lim: newLimiter(), links: map[string]*linkReq{}, codes: map[string]authCode{}}
+func New(st *Store, ix *Index, im *Images, vid *Videos) (*Server, error) {
+	s := &Server{st: st, ix: ix, im: im, vid: vid, reg: newRegistry(), lim: newLimiter(), links: map[string]*linkReq{}, codes: map[string]authCode{}}
 	var err error
 	s.tmpl, err = template.New("").Funcs(template.FuncMap{
 		"date": func(t int64) string { return time.Unix(t, 0).UTC().Format("2 Jan 2006 15:04") },
-		"link": linkify, "button": button, "soft": func(t string) template.HTML { return template.HTML(soft(t)) }, "tlds": proto.TLDText,
+		"link": func(t string) template.HTML { return linkify(t, false) }, "post": func(t string) template.HTML { return linkify(t, true) }, "kb": kb, "button": button, "soft": func(t string) template.HTML { return template.HTML(soft(t)) }, "tlds": proto.TLDText,
 		"dict": func(kv ...any) map[string]any {
 			m := map[string]any{}
 			for i := 0; i+1 < len(kv); i += 2 {
@@ -75,8 +78,9 @@ func New(st *Store, ix *Index) (*Server, error) {
 	}
 	s.proxy = s.newSiteProxy()
 	s.api = s.apiRoutes()
-	s.sites = map[string]http.Handler{"whois.hi": s.whoisRoutes(), "forum.hi": s.forumRoutes(), "accounts.hi": s.accountRoutes(), "search.hi": s.searchRoutes()}
+	s.sites = map[string]http.Handler{"whois.hi": s.whoisRoutes(), "forum.hi": s.forumRoutes(), "accounts.hi": s.accountRoutes(), "search.hi": s.searchRoutes(), "img.hi": s.imageRoutes(), videoSite: s.videoRoutes()}
 	go s.crawl()
+	go s.convertVideos()
 	return s, nil
 }
 
@@ -107,7 +111,13 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if h := s.sites[host]; h != nil {
-		r.Body = http.MaxBytesReader(w, r.Body, 256<<10)
+		limit := int64(256 << 10)
+		if host == "img.hi" && r.URL.Path == "/upload" {
+			limit = 101 << 20 // the page itself checks further
+		} else if host == videoSite && r.URL.Path == "/upload" {
+			limit = maxVideoFile + 100<<20
+		}
+		r.Body = http.MaxBytesReader(w, r.Body, limit)
 		h.ServeHTTP(w, r)
 		return
 	}
@@ -169,14 +179,23 @@ type page struct {
 	User              *User
 	Notice, Problem   string
 	Global, Forum     []Announcement
-	Unread            int64 // private messages
-	Images            bool  // show pictures from other sites
+	Unread            int64  // private messages
+	Refresh           bool   // reload the page every few seconds
+	Images            string // where pictures may come from, see anyCSP
 	D                 any
 }
 
-// imagesCSP is for pages with Markdown: pictures may come from anywhere, but
-// still no scripts.
-const imagesCSP = "default-src 'none'; style-src 'unsafe-inline'; img-src hi: http: https:; frame-ancestors 'none'"
+// Where the pictures on a page may come from: homepages use any address, the
+// built-in sites only img.hi and hosehbo.hi. Videos always come from hosehbo.hi.
+const (
+	anyCSP    = "hi: http: https:"
+	videoCSP  = "hi://" + videoSite + " http://" + videoSite
+	hostedCSP = "hi://img.hi http://img.hi " + videoCSP
+)
+
+func withImages(from string) string {
+	return "default-src 'none'; style-src 'unsafe-inline'; img-src " + from + "; media-src " + videoCSP + "; frame-ancestors 'none'"
+}
 
 func secure(w http.ResponseWriter) {
 	h := w.Header()
@@ -200,8 +219,8 @@ func (s *Server) render(w http.ResponseWriter, r *http.Request, status int, name
 		p.Unread = s.st.Unread(p.User.ID)
 	}
 	secure(w)
-	if p.Images {
-		w.Header().Set("Content-Security-Policy", imagesCSP)
+	if p.Images != "" {
+		w.Header().Set("Content-Security-Policy", withImages(p.Images))
 	}
 	w.WriteHeader(status)
 	if err := s.tmpl.ExecuteTemplate(w, name, p); err != nil {
@@ -356,15 +375,24 @@ func soft(text string) string {
 	return b.String()
 }
 
-// linkify escapes text, turns addresses into links and keeps line breaks.
-func linkify(text string) template.HTML {
+// linkify escapes text, turns addresses into links and keeps line breaks. With
+// embed, addresses of pictures on img.hi and videos on hosehbo.hi become those.
+func linkify(text string, embed bool) template.HTML {
 	var b strings.Builder
 	last := 0
 	for _, m := range urlRE.FindAllStringIndex(text, -1) {
 		b.WriteString(soft(text[last:m[0]]))
+		last = m[1]
+		if src, about, ok := hostedImage(text[m[0]:m[1]]); ok && embed {
+			b.WriteString(string(imageTag(src, about)))
+			continue
+		}
+		if v, ok := hostedVideo(text[m[0]:m[1]]); ok && embed {
+			b.WriteString(string(v))
+			continue
+		}
 		u := template.HTMLEscapeString(text[m[0]:m[1]])
 		b.WriteString(`<a rel="nofollow noreferrer" href="` + u + `">` + soft(text[m[0]:m[1]]) + `</a>`)
-		last = m[1]
 	}
 	b.WriteString(soft(text[last:]))
 	return template.HTML(strings.ReplaceAll(b.String(), "\n", "<br>\n"))

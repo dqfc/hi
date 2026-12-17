@@ -177,7 +177,7 @@ func (s *Server) messageRoutes(m *http.ServeMux) {
 		if c := []rune(re); len(c) > 120 {
 			re = string(c[:120])
 		}
-		s.render(w, r, 200, "pm", page{Title: x.Subject, User: u, D: map[string]any{"M": x, "Received": received,
+		s.render(w, r, 200, "pm", page{Title: x.Subject, User: u, Images: hostedCSP, D: map[string]any{"M": x, "Received": received,
 			"Box": name, "Other": other, "Re": re}})
 		return nil
 	})))

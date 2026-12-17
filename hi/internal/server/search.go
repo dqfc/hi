@@ -181,6 +181,7 @@ func (s *Server) crawl() {
 	for _, d := range []struct{ host, title, body string }{
 		{"whois.hi", "whois.hi - Who owns a domain?", "Look up the owner of any domain on the hi network."},
 		{"accounts.hi", "accounts.hi - Your hi account", "Register, log in, claim domains and link proxy apps."},
+		{"img.hi", "img.hi - Image hosting", "Upload pictures and show them on the forum and on your homepage."},
 		{"search.hi", "search.hi - Search the hi network", "Find websites on the hi network."},
 	} {
 		if err := s.ix.save(d.host, 0, []doc{{"/", d.title, d.body}}); err != nil {
@@ -208,7 +209,7 @@ func (s *Server) crawl() {
 		}
 		s.ix.db.Exec(`PRAGMA incremental_vacuum`)
 		for h, owner := range want {
-			if builtin[h] && h != "forum.hi" {
+			if builtin[h] && h != "forum.hi" && h != videoSite {
 				continue
 			}
 			k, seen := known[h]
@@ -220,7 +221,7 @@ func (s *Server) crawl() {
 				continue
 			}
 			wait := recrawl
-			if h == "forum.hi" {
+			if h == "forum.hi" || h == videoSite {
 				wait = recrawlHi
 			} else if !k.ok {
 				wait = retryFailed
@@ -331,6 +332,8 @@ func (s *Server) visit(host string) []doc {
 	}
 	if host == "forum.hi" {
 		rules = robots{{"/login", false}, {"/linked", false}, {"/admin", false}, {"/messages", false}}
+	} else if host == videoSite {
+		rules = robots{{"/login", false}, {"/linked", false}, {"/upload", false}, {"/mine", false}, {"/test", false}}
 	}
 	front := doc{path: "/", title: host}
 	if !rules.allow("/") {

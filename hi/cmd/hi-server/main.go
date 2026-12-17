@@ -37,6 +37,8 @@ func main() {
 	data := flag.String("data", filepath.Join(home, "data"), "folder for the database and log")
 	maxMB := flag.Int64("max-db", 200, "stop accepting sign-ups, domains and posts when the database reaches this many MB")
 	maxIx := flag.Int64("max-index", 50, "largest size of the search index in MB")
+	maxIm := flag.Int64("max-images", 2000, "largest size of all pictures on img.hi together in MB")
+	maxVid := flag.Int64("max-videos", 4000, "largest size of all videos on hosehbo.hi together in MB")
 	flag.Parse()
 
 	pair, err := tls.LoadX509KeyPair(*cert, *key)
@@ -64,7 +66,15 @@ func main() {
 	if err != nil {
 		log.Fatalf("search index: %v", err)
 	}
-	s, err := server.New(st, ix)
+	im, err := server.OpenImages(filepath.Join(*data, "img"), *maxIm<<20)
+	if err != nil {
+		log.Fatalf("image folder: %v", err)
+	}
+	vid, err := server.OpenVideos(filepath.Join(*data, "video"), home, *maxVid<<20)
+	if err != nil {
+		log.Fatalf("video folder: %v", err)
+	}
+	s, err := server.New(st, ix, im, vid)
 	if err != nil {
 		log.Fatal(err)
 	}

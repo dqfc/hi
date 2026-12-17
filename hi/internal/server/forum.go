@@ -79,15 +79,12 @@ func textField(r *http.Request, field, what string, limit int) (string, error) {
 	return v, nil
 }
 
-func (s *Server) forumRoutes() http.Handler {
-	m := http.NewServeMux()
-	m.HandleFunc("/", s.notFound)
-
-	// ---- linking a hi account ----
+// linkedSignIn adds logging in with a hi account to a site other than accounts.hi.
+func (s *Server) linkedSignIn(m *http.ServeMux, site string) {
 	m.HandleFunc("GET /login", func(w http.ResponseWriter, r *http.Request) {
 		state := randomToken()
 		setCookie(w, "state", state, 900)
-		redirect(w, "hi://accounts.hi/authorize?state="+state)
+		redirect(w, "hi://accounts.hi/authorize?site="+site+"&state="+state)
 	})
 	m.HandleFunc("GET /linked", s.get(func(w http.ResponseWriter, r *http.Request) error {
 		state := r.FormValue("state")
@@ -98,15 +95,15 @@ func (s *Server) forumRoutes() http.Handler {
 		delete(s.codes, key)
 		s.mu.Unlock()
 		c, err := r.Cookie("state")
-		if !ok || err != nil || a.state != state || subtle.ConstantTimeCompare([]byte(c.Value), []byte(state)) != 1 {
-			return errUser("This sign-in link has expired. Go back to the forum and sign in again.")
+		if !ok || err != nil || a.site != site || a.state != state || subtle.ConstantTimeCompare([]byte(c.Value), []byte(state)) != 1 {
+			return errUser("This sign-in link has expired. Go back to " + site + " and log in again.")
 		}
 		u, err := s.st.UserByID(a.user)
 		if err != nil {
 			return err
 		}
 		if u == nil || u.Banned {
-			return errUser("This account cannot use the forum.")
+			return errUser("This account cannot use " + site + ".")
 		}
 		setCookie(w, "state", "", -1)
 		if err := s.signIn(w, r, u); err != nil {
@@ -120,6 +117,13 @@ func (s *Server) forumRoutes() http.Handler {
 		redirect(w, "/")
 		return nil
 	}))
+}
+
+func (s *Server) forumRoutes() http.Handler {
+	m := http.NewServeMux()
+	m.HandleFunc("/", s.notFound)
+
+	s.linkedSignIn(m, "forum.hi")
 
 	// ---- reading ----
 	m.HandleFunc("GET /{$}", s.get(func(w http.ResponseWriter, r *http.Request) error {
@@ -175,7 +179,7 @@ func (s *Server) forumRoutes() http.Handler {
 		if err != nil {
 			return err
 		}
-		s.render(w, r, 200, "thread", page{Title: t.Title, D: map[string]any{"Thread": t, "Posts": ps, "Prev": prev, "Next": after}})
+		s.render(w, r, 200, "thread", page{Title: t.Title, Images: hostedCSP, D: map[string]any{"Thread": t, "Posts": ps, "Prev": prev, "Next": after}})
 		return nil
 	}))
 	m.HandleFunc("GET /user/{name}", s.get(func(w http.ResponseWriter, r *http.Request) error {

@@ -58,6 +58,12 @@ administrator.** Users, moderators and domains are managed at
 Every domain can have a one-page homepage, written in Markdown at `hi://accounts.hi/`
 and served by the central server whenever no proxy app is serving the domain.
 
+`img.hi` hosts pictures (each made smaller than 1 MB) and `hosehbo.hi`, called Ho Seh Bo,
+hosts videos (each below 8 MB, up to 30 minutes, as MP4 and WebM). Their links show up as
+pictures and players on the forum, in private messages and on homepages. Videos need
+`ffmpeg` and `ffprobe` on the server, installed or placed next to `hi-server`. Total disk
+use is limited by `-max-images` (2000 MB) and `-max-videos` (4000 MB).
+
 ## Building
 
 The version number of everything is in the file `VERSION`.

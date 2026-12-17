@@ -36,6 +36,7 @@ var markdown = goldmark.New(
 func renderMarkdown(src string) (template.HTML, string, error) {
 	b := []byte(src)
 	doc := markdown.Parser().Parse(text.NewReader(b))
+	embedHosted(doc, b)
 	var title strings.Builder
 	ast.Walk(doc, func(n ast.Node, in bool) (ast.WalkStatus, error) {
 		if h, ok := n.(*ast.Heading); ok && in {
@@ -56,6 +57,39 @@ func renderMarkdown(src string) (template.HTML, string, error) {
 		return "", "", err
 	}
 	return template.HTML(out.String()), clip(title.String(), 200), nil
+}
+
+// embedHosted shows bare img.hi and hosehbo.hi addresses as pictures and videos, and lets the address of a
+// picture's page stand for the picture.
+func embedHosted(doc ast.Node, src []byte) {
+	var links []*ast.AutoLink
+	ast.Walk(doc, func(n ast.Node, in bool) (ast.WalkStatus, error) {
+		switch n := n.(type) {
+		case *ast.AutoLink:
+			if in {
+				links = append(links, n)
+			}
+		case *ast.Image:
+			if at, _, ok := hostedImage(string(n.Destination)); ok {
+				n.Destination = []byte(at)
+			}
+		}
+		return ast.WalkContinue, nil
+	})
+	for _, l := range links {
+		if at, about, ok := hostedImage(string(l.URL(src))); ok {
+			a, pic := ast.NewLink(), ast.NewLink()
+			a.Destination, pic.Destination = []byte(about), []byte(at)
+			im := ast.NewImage(pic)
+			im.AppendChild(im, ast.NewString([]byte("[picture]")))
+			a.AppendChild(a, im)
+			l.Parent().ReplaceChild(l.Parent(), l, a)
+		} else if v, ok := hostedVideo(string(l.URL(src))); ok {
+			html := ast.NewString([]byte(v))
+			html.SetCode(true) // written as it is
+			l.Parent().ReplaceChild(l.Parent(), l, html)
+		}
+	}
 }
 
 // Homepage returns the Markdown of a domain's page. A page belongs to whoever
@@ -103,7 +137,7 @@ func (s *Server) homepage(w http.ResponseWriter, r *http.Request, host string) b
 			title = host
 		}
 		secure(w)
-		w.Header().Set("Content-Security-Policy", imagesCSP)
+		w.Header().Set("Content-Security-Policy", withImages(anyCSP))
 		if err := s.tmpl.ExecuteTemplate(w, "homepage", page{Site: host, Title: title, D: body}); err != nil {
 			return true // the visitor left
 		}
@@ -143,7 +177,7 @@ func (s *Server) homepageRoutes(m *http.ServeMux) {
 			}
 			d["Preview"] = body
 		}
-		s.render(w, r, status, "edithome", page{Title: "Homepage of " + name, User: u, Notice: notice, Problem: problem, Images: true, D: d})
+		s.render(w, r, status, "edithome", page{Title: "Homepage of " + name, User: u, Notice: notice, Problem: problem, Images: anyCSP, D: d})
 		return nil
 	}
 	m.HandleFunc("GET /homepage", s.get(s.member(func(w http.ResponseWriter, r *http.Request, u *User) error {

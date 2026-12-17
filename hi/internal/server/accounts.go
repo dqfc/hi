@@ -189,21 +189,30 @@ func (s *Server) accountRoutes() http.Handler {
 
 	// Sign-in for forum.hi: hand over a short-lived, single-use code.
 	m.HandleFunc("GET /authorize", s.get(s.member(func(w http.ResponseWriter, r *http.Request, u *User) error {
-		s.render(w, r, 200, "authorize", page{Title: "Link your account to the forum", User: u, D: r.FormValue("state")})
+		site := linkedSite(r)
+		s.render(w, r, 200, "authorize", page{Title: "Log in to " + site, User: u, D: map[string]string{"State": r.FormValue("state"), "Site": site}})
 		return nil
 	})))
 	m.HandleFunc("POST /authorize", s.form(s.member(func(w http.ResponseWriter, r *http.Request, u *User) error {
-		code := randomToken()
+		code, site := randomToken(), linkedSite(r)
 		s.mu.Lock()
 		s.prune()
-		s.codes[hashToken(code)] = authCode{user: u.ID, state: r.FormValue("state"), expires: time.Now().Add(2 * time.Minute)}
+		s.codes[hashToken(code)] = authCode{user: u.ID, site: site, state: r.FormValue("state"), expires: time.Now().Add(2 * time.Minute)}
 		s.mu.Unlock()
-		redirect(w, "hi://forum.hi/linked?code="+code+"&state="+url.QueryEscape(r.FormValue("state")))
+		redirect(w, "hi://"+site+"/linked?code="+code+"&state="+url.QueryEscape(r.FormValue("state")))
 		return nil
 	})))
 	s.homepageRoutes(m)
 	s.adminRoutes(m)
 	return m
+}
+
+// linkedSite names the built-in site that asks to use the account.
+func linkedSite(r *http.Request) string {
+	if s := r.FormValue("site"); s == "img.hi" || s == videoSite {
+		return s
+	}
+	return "forum.hi"
 }
 
 func (s *Server) accountPage(w http.ResponseWriter, r *http.Request, u *User, notice, problem string) error {

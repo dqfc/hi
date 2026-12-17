@@ -32,6 +32,17 @@ CREATE INDEX IF NOT EXISTS domains_owner ON domains(owner_id);
 CREATE TABLE IF NOT EXISTS homepages(
   domain TEXT PRIMARY KEY REFERENCES domains(name) ON DELETE CASCADE, owner_id INTEGER NOT NULL REFERENCES users(id),
   source TEXT NOT NULL, updated INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS images(
+  id TEXT PRIMARY KEY, ext TEXT NOT NULL, owner_id INTEGER NOT NULL REFERENCES users(id),
+  size INTEGER NOT NULL, was INTEGER NOT NULL, w INTEGER NOT NULL, h INTEGER NOT NULL, created INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS images_owner ON images(owner_id, created);
+CREATE TABLE IF NOT EXISTS videos(
+  id TEXT PRIMARY KEY, owner_id INTEGER NOT NULL REFERENCES users(id), title TEXT NOT NULL, about TEXT NOT NULL,
+  state TEXT NOT NULL DEFAULT 'wait', problem TEXT NOT NULL DEFAULT '', size INTEGER NOT NULL DEFAULT 0, was INTEGER NOT NULL,
+  seconds INTEGER NOT NULL DEFAULT 0, w INTEGER NOT NULL DEFAULT 0, h INTEGER NOT NULL DEFAULT 0,
+  views INTEGER NOT NULL DEFAULT 0, created INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS videos_owner ON videos(owner_id, created);
+CREATE INDEX IF NOT EXISTS videos_state ON videos(state, created);
 CREATE TABLE IF NOT EXISTS boards(
   id INTEGER PRIMARY KEY, name TEXT NOT NULL, about TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS threads(
@@ -333,11 +344,11 @@ func (s *Store) Devices(uid int64) ([]Device, error) {
 }
 
 // builtin names are served by the central server itself.
-var builtin = map[string]bool{"whois.hi": true, "forum.hi": true, "accounts.hi": true, "search.hi": true}
+var builtin = map[string]bool{"whois.hi": true, "forum.hi": true, "accounts.hi": true, "search.hi": true, "img.hi": true, "hosehbo.hi": true}
 
 // reservedLabels are kept back on every TLD because they invite impersonation.
 // The administrator can still assign them.
-var reservedLabels = map[string]bool{"whois": true, "forum": true, "search": true, "accounts": true, "account": true,
+var reservedLabels = map[string]bool{"whois": true, "forum": true, "search": true, "img": true, "hosehbo": true, "accounts": true, "account": true,
 	"admin": true, "login": true, "support": true, "www": true, "hi": true, "central": true}
 
 const maxDomains = 25

@@ -1,0 +1,30 @@
+{{define "vfind"}}<form method="get" action="/"><p>Find videos: <input class="x" type="text" name="q" size="30" value="{{.}}"> <input class="btn" type="submit" value="Search"></p></form>{{end}}
+
+{{define "videos"}}{{template "top" .}}{{$c := .CSRF}}{{$mine := .D.Mine}}{{if $mine}}<p><a class="btn" href="/upload">Upload a Video</a></p>{{else}}{{template "vfind" .D.Q}}{{end}}
+{{template "table"}}<tr><th width="160">Video</th><th>About</th>{{if $mine}}<th width="70">Action</th>{{end}}</tr>
+{{range .D.Videos}}<tr><td class="a" align="center">{{if .Ready}}<a href="/v/{{.ID}}"><img class="thumb" src="/{{.ID}}.jpg" alt="[video]" border="0"></a>{{else}}<span class="s">{{if eq .State "wait"}}Converting...{{else}}Failed{{end}}</span>{{end}}</td>
+<td class="b w" valign="top"><a href="/v/{{.ID}}"><b>{{soft .Title}}</b></a><br><span class="s">{{if .Ready}}{{.Length}} &nbsp; {{.Views}} {{if eq .Views 1}}view{{else}}views{{end}}<br>{{else if eq .State "failed"}}{{.Problem}}<br>{{end}}{{if not $mine}}by <a href="/user/{{.Owner}}">{{.Owner}}</a>, {{end}}{{date .Created}}</span></td>{{if $mine}}<td class="a">{{button $c "/delete" "Delete" "id" .ID}}</td>{{end}}</tr>
+{{else}}<tr><td class="a" colspan="3">{{if .D.Q}}Nothing was found.{{else}}No videos yet.{{end}}</td></tr>{{end}}</table>{{if .D.Q}}{{if or .D.Prev .D.Next}}<p>{{if .D.Prev}}<a class="btn" href="?q={{.D.Q}}&amp;page={{.D.Prev}}">&lt;&lt; Previous</a> {{end}}{{if .D.Next}}<a class="btn" href="?q={{.D.Q}}&amp;page={{.D.Next}}">Next &gt;&gt;</a>{{end}}</p>{{end}}{{else}}{{template "pages" .D}}{{end}}
+{{if not .User}}<p><a class="btn" href="/login">Log In</a> with your hi account to upload videos.</p>{{end}}<p class="s"><a href="/test">Do videos not play? Try the playback test.</a></p>{{template "end" .}}{{end}}
+
+{{define "video"}}{{template "top" .}}{{$d := .D}}{{with .D.V}}{{if .Ready}}<p align="center">{{$d.Player}}</p>
+{{else if eq .State "wait"}}{{template "table"}}<tr><td class="g" align="center"><br><b>Your video is being converted.</b><br>{{if $d.Ahead}}Videos ahead of it: {{$d.Ahead}}.{{else}}It is being worked on now.{{end}} This page reloads by itself; you can also leave and come back later.<br><br></td></tr></table>
+{{else}}{{template "table"}}<tr><td class="r"><b>Error:</b> {{.Problem}}</td></tr></table>{{end}}
+{{template "ftable"}}<tr><td class="h" colspan="2">About this video</td></tr>
+<tr><td class="a" width="22%" align="right">From:</td><td class="b"><a href="/user/{{.Owner}}"><b>{{.Owner}}</b></a> <span class="s">(<a href="hi://forum.hi/user/{{.Owner}}">profile</a>)</span></td></tr>
+<tr><td class="a" align="right">Added:</td><td class="b">{{date .Created}}</td></tr>{{if .About}}
+<tr><td class="a" align="right" valign="top">Description:</td><td class="b w">{{link .About}}</td></tr>{{end}}{{if .Ready}}
+<tr><td class="a" align="right">Length:</td><td class="b">{{.Length}} &nbsp; <span class="s">{{.W}} x {{.H}}</span></td></tr>
+<tr><td class="a" align="right">Views:</td><td class="b">{{.Views}}</td></tr>
+<tr><td class="a" align="right">Link:</td><td class="b"><input class="x" type="text" size="44" readonly value="hi://hosehbo.hi/v/{{.ID}}"><br><span class="s">Paste it into a forum post, a private message or your homepage. The video shows up by itself.</span></td></tr>
+<tr><td class="a" align="right">Download:</td><td class="b"><a href="/{{.ID}}.mp4">MP4</a> or <a href="/{{.ID}}.webm">WebM</a></td></tr>{{end}}</table>{{end}}
+<p><a class="btn" href="/">All Videos</a> {{if .D.Mine}}{{button .CSRF "/delete" "Delete Video" "id" .D.V.ID}}{{end}}</p>{{template "end" .}}{{end}}
+
+{{define "upload"}}{{template "top" .}}<form method="post" action="/upload" enctype="multipart/form-data">{{template "csrf" .}}{{template "ftable"}}<tr><td class="h" colspan="2">Show the hi network your video</td></tr>
+<tr><td class="a" width="22%" align="right">Title:</td><td class="b"><input class="x" type="text" name="title" size="50" maxlength="100"></td></tr>
+<tr><td class="a" align="right" valign="top">Description:</td><td class="b"><textarea name="about" rows="4" cols="50"></textarea></td></tr>
+<tr><td class="a" align="right">File:</td><td class="b"><input type="file" name="file" accept="video/*"></td></tr>
+<tr><td class="a" colspan="2" align="center"><input class="btn" type="submit" value="Upload Video"></td></tr></table></form>
+<p class="s">Almost any kind of video works, up to {{.D.MaxMB}} MB and {{.D.Minutes}} minutes. Ho Seh Bo squeezes every video below {{.D.Out}} MB so that it plays everywhere: 360p at best, and less the longer it is. You can have {{.D.Max}} videos. After you press Upload, wait until the next page appears.</p>{{template "end" .}}{{end}}
+
+{{define "videotest"}}{{template "top" .}}<p>You should see a moving test picture and hear a tone when you press Play.</p><p align="center">{{.D}}</p><p class="s">If it does not play on Linux, install the package libavcodec-extra and restart the browser.</p><p><a class="btn" href="/">All Videos</a></p>{{template "end" .}}{{end}}
