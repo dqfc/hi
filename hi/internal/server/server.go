@@ -21,6 +21,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 
 	"hi/internal/proto"
 )
@@ -60,7 +61,7 @@ func New(st *Store, ix *Index) (*Server, error) {
 	var err error
 	s.tmpl, err = template.New("").Funcs(template.FuncMap{
 		"date": func(t int64) string { return time.Unix(t, 0).UTC().Format("2 Jan 2006 15:04") },
-		"link": linkify, "button": button, "tlds": proto.TLDText,
+		"link": linkify, "button": button, "soft": func(t string) template.HTML { return template.HTML(soft(t)) }, "tlds": proto.TLDText,
 		"dict": func(kv ...any) map[string]any {
 			m := map[string]any{}
 			for i := 0; i+1 < len(kv); i += 2 {
@@ -326,17 +327,36 @@ func redirect(w http.ResponseWriter, to string) {
 
 var urlRE = regexp.MustCompile(`\b(?:hi|https?)://[^\s<>"']+[^\s<>"'.,;:!?)]`)
 
+// soft escapes text and adds places where a very long word may wrap, so that it
+// cannot stretch the page. Old browsers understand <wbr> but no CSS for this.
+func soft(text string) string {
+	var b strings.Builder
+	start, run := 0, 0
+	for i, r := range text {
+		if unicode.IsSpace(r) {
+			run = 0
+			continue
+		}
+		if run++; run > 24 {
+			b.WriteString(template.HTMLEscapeString(text[start:i]) + "<wbr>")
+			start, run = i, 1
+		}
+	}
+	b.WriteString(template.HTMLEscapeString(text[start:]))
+	return b.String()
+}
+
 // linkify escapes text, turns addresses into links and keeps line breaks.
 func linkify(text string) template.HTML {
 	var b strings.Builder
 	last := 0
 	for _, m := range urlRE.FindAllStringIndex(text, -1) {
-		b.WriteString(template.HTMLEscapeString(text[last:m[0]]))
+		b.WriteString(soft(text[last:m[0]]))
 		u := template.HTMLEscapeString(text[m[0]:m[1]])
-		b.WriteString(`<a rel="nofollow noreferrer" href="` + u + `">` + u + `</a>`)
+		b.WriteString(`<a rel="nofollow noreferrer" href="` + u + `">` + soft(text[m[0]:m[1]]) + `</a>`)
 		last = m[1]
 	}
-	b.WriteString(template.HTMLEscapeString(text[last:]))
+	b.WriteString(soft(text[last:]))
 	return template.HTML(strings.ReplaceAll(b.String(), "\n", "<br>\n"))
 }
 
