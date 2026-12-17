@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Hi Browser
+GenericName=Web Browser
+Comment=Browse hi:// sites and the web
+Exec=hi-browser %u
+Icon=hi-browser
+Terminal=false
+StartupNotify=true
+StartupWMClass=hi-browser
+Categories=Network;WebBrowser;
+MimeType=x-scheme-handler/hi;x-scheme-handler/http;x-scheme-handler/https;text/html;application/xhtml+xml;

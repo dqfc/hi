@@ -63,6 +63,7 @@ administrator.** Users, moderators and domains are managed at
 The browser is built by the workflows in the Actions tab, or locally with
 `browser/build-linux.sh` and `browser/build-windows.sh`; see the top of
 `browser/fork.py` for getting the source.
+`packaging/browser-deb.sh` turns a finished Linux build into a `.deb`.
 
 `hi-protocol-*.xpi` adds `hi://` to an unmodified Pale Moon. The one difference
 from Hi Browser is that page scripts there cannot use `document.cookie`.
