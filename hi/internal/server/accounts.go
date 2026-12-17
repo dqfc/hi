@@ -177,7 +177,7 @@ func (s *Server) accountRoutes() http.Handler {
 			}
 			return err
 		}
-		return s.accountPage(w, r, u, name+" is yours. Add it to a port in your proxy app.", "")
+		return s.accountPage(w, r, u, name+" is yours. Create a homepage for it here, or add it to a port in your proxy app.", "")
 	})))
 	m.HandleFunc("POST /release", s.form(s.member(func(w http.ResponseWriter, r *http.Request, u *User) error {
 		name := r.FormValue("domain")
@@ -201,6 +201,7 @@ func (s *Server) accountRoutes() http.Handler {
 		redirect(w, "hi://forum.hi/linked?code="+code+"&state="+url.QueryEscape(r.FormValue("state")))
 		return nil
 	})))
+	s.homepageRoutes(m)
 	s.adminRoutes(m)
 	return m
 }
@@ -229,7 +230,7 @@ func (s *Server) accountPage(w http.ResponseWriter, r *http.Request, u *User, no
 
 func (s *Server) markOnline(ds []Domain) {
 	for i := range ds {
-		ds[i].Online = !ds[i].Suspended && s.reg.find(ds[i].Name, ds[i].OwnerID) != nil
+		ds[i].Online = !ds[i].Suspended && (ds[i].Page || s.reg.find(ds[i].Name, ds[i].OwnerID) != nil)
 	}
 }
 

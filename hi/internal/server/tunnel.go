@@ -235,7 +235,7 @@ func (s *Server) newSiteProxy() *httputil.ReverseProxy {
 			case derr != nil:
 				s.message(w, 500, host, "Server error", "The central server could not look up this domain.")
 			case d == nil:
-				s.message(w, 404, host, "Nobody owns "+host, "This domain is not registered. You can claim it with the hi proxy app.")
+				s.message(w, 404, host, "Nobody owns "+host, "This domain is not registered. You can claim it on accounts.hi.")
 			case d.Suspended:
 				s.message(w, 451, host, host+" is suspended", "The administrator has suspended this domain.")
 			case errors.Is(err, errOffline):

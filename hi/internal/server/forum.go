@@ -68,7 +68,7 @@ func pager(r *http.Request, total int64, per int64) (cur, prev, after int64) {
 	return cur, cur - 1, after
 }
 
-func text(r *http.Request, field, what string, limit int) (string, error) {
+func textField(r *http.Request, field, what string, limit int) (string, error) {
 	v := strings.TrimSpace(strings.ReplaceAll(r.FormValue(field), "\r\n", "\n"))
 	if v == "" || !utf8.ValidString(v) {
 		return "", errUser("The " + what + " is empty.")
@@ -204,11 +204,11 @@ func (s *Server) forumRoutes() http.Handler {
 
 	// ---- writing ----
 	m.HandleFunc("POST /board/{id}", s.form(s.member(func(w http.ResponseWriter, r *http.Request, u *User) error {
-		title, err := text(r, "title", "title", 120)
+		title, err := textField(r, "title", "title", 120)
 		if err != nil {
 			return err
 		}
-		body, err := text(r, "body", "message", 10000)
+		body, err := textField(r, "body", "message", 10000)
 		if err != nil {
 			return err
 		}
@@ -249,7 +249,7 @@ func (s *Server) forumRoutes() http.Handler {
 		if t.Locked && !u.Mod() {
 			return errUser("This thread is locked.")
 		}
-		body, err := text(r, "body", "message", 10000)
+		body, err := textField(r, "body", "message", 10000)
 		if err != nil {
 			return err
 		}
@@ -335,7 +335,7 @@ func (s *Server) forumRoutes() http.Handler {
 		if !mayAnnounce(u, scope) {
 			return errUser("You cannot post that kind of announcement.")
 		}
-		body, err := text(r, "body", "announcement", 300)
+		body, err := textField(r, "body", "announcement", 300)
 		if err != nil {
 			return err
 		}
@@ -371,11 +371,11 @@ func (s *Server) forumRoutes() http.Handler {
 		if !u.Admin() {
 			return errUser("Only the administrator can add boards.")
 		}
-		name, err := text(r, "name", "board name", 40)
+		name, err := textField(r, "name", "board name", 40)
 		if err != nil {
 			return err
 		}
-		about, err := text(r, "about", "description", 120)
+		about, err := textField(r, "about", "description", 120)
 		if err != nil {
 			return err
 		}

@@ -130,10 +130,10 @@ func (s *Server) messageRoutes(m *http.ServeMux) {
 	})))
 	m.HandleFunc("POST /messages/new", s.form(s.member(func(w http.ResponseWriter, r *http.Request, u *User) error {
 		to := strings.TrimSpace(r.FormValue("to"))
-		subject, err := text(r, "subject", "subject", 120)
+		subject, err := textField(r, "subject", "subject", 120)
 		var body string
 		if err == nil {
-			body, err = text(r, "body", "message", 10000)
+			body, err = textField(r, "body", "message", 10000)
 		}
 		if err == nil && !s.lim.allow("message "+u.Username, 10, 5*time.Minute) {
 			err = errUser("You are sending messages too quickly. Wait a few minutes.")

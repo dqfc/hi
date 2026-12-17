@@ -158,20 +158,23 @@ func (ix *Index) drop(host string) {
 // ---- crawler ----
 
 // active maps every domain that may be shown to its owner. The built-in sites
-// belong to owner 0.
-func (s *Server) active() (map[string]int64, error) {
+// belong to owner 0. pages are the domains with a homepage on this server.
+func (s *Server) active() (owners map[string]int64, pages map[string]bool, err error) {
 	ds, err := s.st.Domains(`WHERE suspended=0 AND banned=0`)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	m := map[string]int64{}
+	m, pages := map[string]int64{}, map[string]bool{}
 	for _, d := range ds {
 		m[d.Name] = d.OwnerID
+		if d.Page {
+			pages[d.Name] = true
+		}
 	}
 	for h := range builtin {
 		m[h] = 0
 	}
-	return m, nil
+	return m, pages, nil
 }
 
 func (s *Server) crawl() {
@@ -188,7 +191,7 @@ func (s *Server) crawl() {
 	var mu sync.Mutex
 	busy := map[string]bool{}
 	for ; ; time.Sleep(10 * time.Second) {
-		want, err := s.active()
+		want, pages, err := s.active()
 		if err != nil {
 			log.Printf("crawler: %v", err)
 			continue
@@ -210,7 +213,7 @@ func (s *Server) crawl() {
 			}
 			k, seen := known[h]
 			fresh := !seen || k.owner != owner
-			if owner != 0 && s.reg.find(h, owner) == nil {
+			if owner != 0 && !pages[h] && s.reg.find(h, owner) == nil {
 				if fresh {
 					s.ix.save(h, owner, nil)
 				}
@@ -276,15 +279,15 @@ type siteTransport struct {
 }
 
 func (t siteTransport) RoundTrip(r *http.Request) (*http.Response, error) {
-	h := t.s.sites[r.URL.Host]
-	if h == nil {
+	in := r.Clone(r.Context())
+	in.Host = r.URL.Host
+	in.Body = http.NoBody
+	m := &memResponse{h: http.Header{}, code: 200}
+	if h := t.s.sites[r.URL.Host]; h != nil {
+		h.ServeHTTP(m, in)
+	} else if !t.s.homepage(m, in, r.URL.Host) {
 		return t.t.RoundTrip(r)
 	}
-	r = r.Clone(r.Context())
-	r.Host = r.URL.Host
-	r.Body = http.NoBody
-	m := &memResponse{h: http.Header{}, code: 200}
-	h.ServeHTTP(m, r)
 	return &http.Response{StatusCode: m.code, Header: m.h, Body: io.NopCloser(&m.b), Request: r, Proto: "HTTP/1.1", ProtoMajor: 1, ProtoMinor: 1}, nil
 }
 
@@ -591,7 +594,7 @@ func (s *Server) search(q string) ([]Result, error) {
 	if match == "" && only == "" {
 		return nil, nil
 	}
-	active, err := s.active()
+	active, pages, err := s.active()
 	if err != nil {
 		return nil, err
 	}
@@ -635,7 +638,7 @@ func (s *Server) search(q string) ([]Result, error) {
 		switch {
 		case owner == 0:
 			r.State = "online"
-		case s.reg.find(r.Host, owner) == nil:
+		case !pages[r.Host] && s.reg.find(r.Host, owner) == nil:
 			r.State = "offline"
 		case !k.ok:
 			r.State = "notanswering"

@@ -111,7 +111,9 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		h.ServeHTTP(w, r)
 		return
 	}
-	s.proxy.ServeHTTP(w, r)
+	if !s.homepage(w, r, host) {
+		s.proxy.ServeHTTP(w, r)
+	}
 }
 
 // connect handles CONNECT, which browsers use for WebSockets through a proxy.
@@ -168,8 +170,13 @@ type page struct {
 	Notice, Problem   string
 	Global, Forum     []Announcement
 	Unread            int64 // private messages
+	Images            bool  // show pictures from other sites
 	D                 any
 }
+
+// imagesCSP is for pages with Markdown: pictures may come from anywhere, but
+// still no scripts.
+const imagesCSP = "default-src 'none'; style-src 'unsafe-inline'; img-src hi: http: https:; frame-ancestors 'none'"
 
 func secure(w http.ResponseWriter) {
 	h := w.Header()
@@ -193,6 +200,9 @@ func (s *Server) render(w http.ResponseWriter, r *http.Request, status int, name
 		p.Unread = s.st.Unread(p.User.ID)
 	}
 	secure(w)
+	if p.Images {
+		w.Header().Set("Content-Security-Policy", imagesCSP)
+	}
 	w.WriteHeader(status)
 	if err := s.tmpl.ExecuteTemplate(w, name, p); err != nil {
 		log.Printf("template %s: %v", name, err)

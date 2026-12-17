@@ -29,6 +29,9 @@ CREATE TABLE IF NOT EXISTS domains(
   name TEXT PRIMARY KEY, owner_id INTEGER NOT NULL REFERENCES users(id),
   suspended INTEGER NOT NULL DEFAULT 0, created INTEGER NOT NULL);
 CREATE INDEX IF NOT EXISTS domains_owner ON domains(owner_id);
+CREATE TABLE IF NOT EXISTS homepages(
+  domain TEXT PRIMARY KEY REFERENCES domains(name) ON DELETE CASCADE, owner_id INTEGER NOT NULL REFERENCES users(id),
+  source TEXT NOT NULL, updated INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS boards(
   id INTEGER PRIMARY KEY, name TEXT NOT NULL, about TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS threads(
@@ -76,6 +79,7 @@ type Domain struct {
 	Suspended   bool
 	Created     int64
 	Online      bool
+	Page        bool // has a homepage on the central server
 }
 
 type Device struct {
@@ -338,10 +342,11 @@ var reservedLabels = map[string]bool{"whois": true, "forum": true, "search": tru
 
 const maxDomains = 25
 
-const domainCols = `SELECT name,username,owner_id,suspended,domains.created FROM domains JOIN users ON users.id=owner_id `
+const domainCols = `SELECT name,username,owner_id,suspended,domains.created,
+	EXISTS(SELECT 1 FROM homepages h WHERE h.domain=domains.name AND h.owner_id=domains.owner_id) FROM domains JOIN users ON users.id=owner_id `
 
 func scanDomain(r *sql.Rows, d *Domain) error {
-	return r.Scan(&d.Name, &d.Owner, &d.OwnerID, &d.Suspended, &d.Created)
+	return r.Scan(&d.Name, &d.Owner, &d.OwnerID, &d.Suspended, &d.Created, &d.Page)
 }
 
 func (s *Store) Domains(where string, args ...any) ([]Domain, error) {

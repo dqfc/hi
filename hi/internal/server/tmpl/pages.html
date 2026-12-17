@@ -1,5 +1,9 @@
 {{/* HTML 4.01 and CSS 2.1, for browsers as old as Internet Explorer 7. The one extra is the marquee animation. */}}
-{{define "top"}}<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN" "http://www.w3.org/TR/html4/loose.dtd">
+{{define "top"}}{{template "head" .}}<h1>{{soft .Title}}</h1>
+{{if .Notice}}<table class="t" width="100%" cellspacing="1" cellpadding="6" border="0"><tr><td class="g">{{.Notice}}</td></tr></table>{{end}}
+{{if .Problem}}<table class="t" width="100%" cellspacing="1" cellpadding="6" border="0"><tr><td class="r"><b>Error:</b> {{.Problem}}</td></tr></table>{{end}}{{end}}
+
+{{define "head"}}<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN" "http://www.w3.org/TR/html4/loose.dtd">
 <html><head><meta http-equiv="Content-Type" content="text/html; charset=utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{.Title}} :: {{.Site}}</title>
@@ -24,6 +28,14 @@ table.t td.h{background:#1d4268;color:#ffd27a;font-weight:bold}
 table.t td.a{background:#eef2f6}table.t td.b{background:#dde5ed}
 table.t td.g{background:#fff3c8}table.t td.r{background:#ffd9cf}
 .s{font-size:10px;color:#444}
+/* Text written in Markdown */
+.md{width:700px;padding:4px 12px;background:#fff;font-size:13px;line-height:1.5;word-wrap:break-word}
+.md h1{font-size:24px;border-bottom:3px solid #f0a020;padding-bottom:6px;margin:8px 0 14px}
+.md h2,.md h3,.md h4,.md h5,.md h6{font-family:"Trebuchet MS",Arial,sans-serif;color:#1d4268;line-height:1.2}
+.md img{max-width:100%;border:0}
+.md table{border-collapse:collapse}.md table th,.md table td{border:1px solid #23405c;padding:4px 8px;background:#fff;color:#000;font-size:13px;text-align:left}.md table th{background:#d4dde6}
+.md blockquote{margin:12px 0;padding:1px 14px;background:#eef2f6;border-left:4px solid #2f6496}
+.md pre{padding:8px;background:#eef2f6;border:1px solid #aabbcc;overflow:auto}
 input.x,textarea{font-family:Verdana,sans-serif;font-size:12px;border:2px inset #ddd;background:#fff}
 /* Pale Moon knows the marquee tag but no longer moves it, so this does. */
 marquee{display:block;overflow:hidden;white-space:nowrap}
@@ -48,6 +60,8 @@ input.x,textarea{font-size:16px;width:100%;box-sizing:border-box;margin:3px 0}
 input[type=checkbox]{width:22px;height:22px}
 table.t th{font-size:12px;width:auto}
 .opt{display:none}
+.md{width:auto;padding:0 4px;font-size:15px;overflow-wrap:anywhere}
+.md pre{white-space:pre-wrap}
 table.posts,table.posts>tbody,table.posts>tbody>tr,table.posts>tbody>tr>td{display:block;width:auto}
 table.posts>tbody>tr>th{display:none}
 table.posts>tbody>tr{border:1px solid #23405c;border-width:0 1px 1px}
@@ -63,9 +77,7 @@ table.form>tbody>tr>td{display:block;width:auto;text-align:left}
 <td align="right" nowrap>{{if .CSRF}}{{if .User}}{{button .CSRF "/logout" "Log Out"}}{{else if ne .Site "whois.hi"}}<a class="btn" href="/login">Log In</a>{{end}}{{end}}</td></tr></table></td></tr>
 {{if .Global}}<tr><td bgcolor="#ffcc33" style="border-bottom:1px solid #23405c;padding:3px"><marquee scrollamount="4"><span><b>{{range $i, $a := .Global}}{{if $i}} &nbsp;&nbsp;***&nbsp;&nbsp; {{end}}{{link $a.Body}}{{end}}</b></span></marquee></td></tr>{{end}}
 {{if .Forum}}<tr><td bgcolor="#cfe6c4" style="border-bottom:1px solid #23405c;padding:3px"><marquee scrollamount="3"><span>{{range $i, $a := .Forum}}{{if $i}} &nbsp;&nbsp;***&nbsp;&nbsp; {{end}}<b>Forum news:</b> {{link $a.Body}}{{end}}</span></marquee></td></tr>{{end}}
-<tr><td id="body" style="padding:12px"><h1>{{soft .Title}}</h1>
-{{if .Notice}}<table class="t" width="100%" cellspacing="1" cellpadding="6" border="0"><tr><td class="g">{{.Notice}}</td></tr></table>{{end}}
-{{if .Problem}}<table class="t" width="100%" cellspacing="1" cellpadding="6" border="0"><tr><td class="r"><b>Error:</b> {{.Problem}}</td></tr></table>{{end}}{{end}}
+<tr><td id="body" style="padding:12px">{{end}}
 
 {{define "end"}}</td></tr><tr><td data-nosnippet bgcolor="#d4dde6" align="center" style="border-top:1px solid #23405c;padding:5px"><span class="s">The hi network. All times are UTC.</span></td></tr></table></center></body></html>{{end}}
 
@@ -93,7 +105,7 @@ table.form>tbody>tr>td{display:block;width:auto;text-align:left}
 
 {{define "account"}}{{template "top" .}}{{$c := .CSRF}}
 {{template "table"}}<tr><td class="h" colspan="4">My domains</td></tr><tr><th>Domain</th><th>Registered</th><th>Status</th><th>Action</th></tr>
-{{range .D.Domains}}<tr><td class="a"><a href="hi://{{.Name}}/"><b>{{soft .Name}}</b></a></td><td class="b">{{date .Created}}</td><td class="a">{{template "state" .}}</td><td class="b">{{if not .Suspended}}{{button $c "/release" "Release" "domain" .Name}}{{end}}&nbsp;</td></tr>
+{{range .D.Domains}}<tr><td class="a"><a href="hi://{{.Name}}/"><b>{{soft .Name}}</b></a></td><td class="b">{{date .Created}}</td><td class="a">{{template "state" .}}</td><td class="b">{{if not .Suspended}}<a class="btn" href="/homepage?domain={{.Name}}">{{if .Page}}Edit{{else}}Create{{end}} Homepage</a> {{button $c "/release" "Release" "domain" .Name}}{{end}}&nbsp;</td></tr>
 {{else}}<tr><td class="a" colspan="4">You have no domains yet.</td></tr>{{end}}
 <tr><td class="b" colspan="4"><form method="post" action="/claim">{{template "csrf" .}}Claim a domain: <input class="x" type="text" name="domain" size="24"> <input class="btn" type="submit" value="Claim"> <span class="s">For example hello.hi. Use {{tlds}}; up to {{.D.Max}} each.</span></form></td></tr></table>
 {{template "table"}}<tr><td class="h" colspan="4">Linked proxy apps</td></tr><tr><th>App</th><th>Linked</th><th>Status</th><th>Action</th></tr>
@@ -206,3 +218,22 @@ table.form>tbody>tr>td{display:block;width:auto;text-align:left}
 <tr><td class="a" align="right">Sent:</td><td class="b">{{date .D.M.Created}}</td></tr><tr><td class="a" align="right" valign="top">Message:</td><td class="b w">{{link .D.M.Body}}<br><br></td></tr>
 <tr><td class="a" colspan="2">{{button .CSRF "/messages/delete" "Delete" "id" .D.M.ID "box" .D.Box}}{{if .D.Received}} {{button .CSRF "/messages/block" "Block Sender" "user" .D.M.From "do" "block"}}{{end}}</td></tr></table>
 <form method="post" action="/messages/new">{{template "csrf" .}}<input type="hidden" name="to" value="{{.D.Other}}">{{template "ftable"}}<tr><td class="h" colspan="2">{{if .D.Received}}Reply to{{else}}Write again to{{end}} {{.D.Other}}</td></tr>{{template "pmform" (dict "Subject" .D.Re "Body" "")}}</table></form>{{template "end" .}}{{end}}
+
+{{define "edithome"}}{{template "top" .}}<p><a class="btn" href="/">&lt;&lt; My Account</a>{{if .D.Saved}} <a class="btn" href="hi://{{.D.Name}}/">Visit {{.D.Name}}</a>{{end}}</p>
+{{if .D.App}}{{template "table"}}<tr><td class="g">Your proxy app is serving {{.D.Name}} right now, so visitors see that site. This homepage is shown whenever the app is not connected.</td></tr></table>{{end}}
+{{if .D.Preview}}{{template "table"}}<tr><td class="h">How it looks</td></tr><tr><td class="a w" bgcolor="#ffffff"><div class="md">{{.D.Preview}}</div></td></tr></table>{{end}}
+<form method="post" action="/homepage">{{template "csrf" .}}<input type="hidden" name="domain" value="{{.D.Name}}">{{template "table"}}<tr><td class="h">Text of the page</td></tr>
+<tr><td class="a" align="center"><textarea name="source" rows="20" cols="84">
+{{.D.Source}}</textarea><br><br><input class="btn" type="submit" name="save" value="Save"> <input class="btn" type="submit" name="preview" value="Preview">{{if .D.Saved}} <input class="btn" type="submit" name="remove" value="Delete Homepage">{{end}}<br><span class="s">Up to {{.D.Max}} characters. Saving puts the page online at once.</span></td></tr></table></form>
+{{template "table"}}<tr><td class="h" colspan="2">How to write it (Markdown)</td></tr><tr><th width="50%">You type</th><th>You get</th></tr>
+<tr><td class="a"><tt># Big heading</tt><br><tt>## Smaller heading</tt></td><td class="b">Headings. The first one is also the title of the page.</td></tr>
+<tr><td class="a"><tt>**bold** and *italic*</tt></td><td class="b"><b>bold</b> and <i>italic</i></td></tr>
+<tr><td class="a"><tt>[my friend](hi://friend.hi/)</tt></td><td class="b">A link</td></tr>
+<tr><td class="a"><tt>![a cat](http://example.com/cat.jpg)</tt></td><td class="b">A picture that is already online somewhere</td></tr>
+<tr><td class="a"><tt>- one</tt><br><tt>- two</tt></td><td class="b">A list. Use <tt>1.</tt> for numbers.</td></tr>
+<tr><td class="a"><tt>&gt; quoted text</tt></td><td class="b">A quotation</td></tr>
+<tr><td class="a"><tt>---</tt></td><td class="b">A line across the page (leave an empty line above it)</td></tr>
+<tr><td class="a"><tt>| Name | Age |</tt><br><tt>| --- | --- |</tt><br><tt>| Rex | 4 |</tt></td><td class="b">A table</td></tr></table>
+<p class="s">HTML is not supported here. For a site with several pages or your own HTML, use the proxy app.</p>{{template "end" .}}{{end}}
+
+{{define "homepage"}}{{template "head" .}}<div class="md">{{.D}}</div>{{template "end" .}}{{end}}

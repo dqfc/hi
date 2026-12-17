@@ -55,6 +55,9 @@ at `hi://accounts.hi/register` straight away: the first account is the
 administrator.** Users, moderators and domains are managed at
 `hi://accounts.hi/admin`, announcements and boards at `hi://forum.hi/admin`.
 
+Every domain can have a one-page homepage, written in Markdown at `hi://accounts.hi/`
+and served by the central server whenever no proxy app is serving the domain.
+
 ## Building
 
 The version number of everything is in the file `VERSION`.
