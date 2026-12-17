@@ -139,6 +139,17 @@ func (ix *Index) save(host string, owner int64, docs []doc) error {
 	return tx.Commit()
 }
 
+// reindex makes the crawler visit a site, or every site if host is "", on its next
+// round. Sites that are offline are visited when they come back. The old pages
+// stay until then. It returns how many sites are affected.
+func (ix *Index) reindex(host string) (int64, error) {
+	res, err := ix.db.Exec(`UPDATE sites SET tried=0 WHERE ?1='' OR host=?1`, host)
+	if err != nil {
+		return 0, err
+	}
+	return res.RowsAffected()
+}
+
 func (ix *Index) drop(host string) {
 	ix.db.Exec(`DELETE FROM docs WHERE host=?`, host)
 	ix.db.Exec(`DELETE FROM sites WHERE host=?`, host)

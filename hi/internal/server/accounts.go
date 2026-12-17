@@ -310,6 +310,26 @@ func (s *Server) adminRoutes(m *http.ServeMux) {
 			return show(w, r, u, done)
 		})))
 	}
+	act("reindex", func(r *http.Request, _ *User) (string, error) {
+		var name string
+		if r.FormValue("do") != "all" {
+			var err error
+			if name, err = proto.ParseDomain(r.FormValue("domain")); err != nil {
+				return "", errUser("Cannot reindex: " + err.Error() + ".")
+			}
+		}
+		n, err := s.ix.reindex(name)
+		if err != nil {
+			return "", err
+		}
+		if name == "" {
+			return "Reindexing all sites. Offline sites follow when they come back.", nil
+		}
+		if n == 0 {
+			return "", errUser(name + " is not in the search index.")
+		}
+		return "Reindexing " + name + ". If it is offline, it follows when it comes back.", nil
+	})
 	act("tld", func(r *http.Request, _ *User) (string, error) {
 		t := strings.TrimPrefix(strings.ToLower(strings.TrimSpace(r.FormValue("tld"))), ".")
 		if r.FormValue("do") == "remove" {
