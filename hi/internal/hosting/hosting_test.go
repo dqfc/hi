@@ -75,6 +75,42 @@ func TestHost(t *testing.T) {
 		t.Error(body)
 	}
 
+	// The pages look like nginx's.
+	os.Mkdir(filepath.Join(b, "a&b"), 0o755)
+	os.Symlink(filepath.Join(tmp, "outside"), filepath.Join(b, "leads-out"))
+	if _, body, _ := get(t, ub); !strings.HasPrefix(body, "<html>\r\n<head><title>Index of /</title></head>") ||
+		!strings.Contains(body, `<a href="a&amp;b/">a&amp;b/</a>`) || strings.Contains(body, "leads-out") {
+		t.Error(body)
+	}
+	if _, body, _ := get(t, ub+"a&b"); !strings.Contains(body, `<h1>Index of /a&amp;b/</h1><hr><pre><a href="../">../</a>`) {
+		t.Error(body)
+	}
+	if _, body, hd := get(t, ua+"none?x=1"); !strings.Contains(body, "<center><h1>404 Not Found</h1></center>\r\n<hr><center>hi-host</center>") || !strings.HasPrefix(hd.Get("Content-Type"), "text/html") {
+		t.Error(body, hd)
+	}
+	if res, err := http.Post(ua, "text/plain", nil); err != nil || res.StatusCode != 405 {
+		t.Error(res, err)
+	}
+	req, _ := http.NewRequest("GET", ua+"app.js", nil)
+	req.Host = "hello.hi"
+	req.Header.Set("User-Agent", "evil\u202e\" 200")
+	req.Header.Set("Range", "bytes=9-")
+	if res, err := http.DefaultClient.Do(req); err != nil || res.StatusCode != 416 {
+		t.Error(res, err)
+	}
+
+	// The log says who asked for what, and why it failed.
+	lines, next := h.Log.Since(0, "GET /NONE?x=1")
+	if len(lines) != 1 || !strings.Contains(lines[0], `HTTP/1.1" 404 `) || !strings.Contains(lines[0], "no such file") || !strings.Contains(lines[0], " 127.0.0.1 - - [") {
+		t.Error(lines)
+	}
+	if lines, _ := h.Log.Since(next-1, ""); len(lines) != 1 || !strings.Contains(lines[0], "hi-visitor") || !strings.Contains(lines[0], `"evil\u202e\" 200"`) {
+		t.Error(lines)
+	}
+	if lines, _ := h.Log.Since(next, ""); len(lines) != 0 {
+		t.Error(lines)
+	}
+
 	// The folder may be deleted and made again while it is served.
 	os.RemoveAll(b)
 	if code, _, _ := get(t, ub); code != 404 {
@@ -120,5 +156,20 @@ func TestHost(t *testing.T) {
 	}
 	if err := h.Remove(pb); err != nil || len(h.Sites()) != 1 {
 		t.Error(err)
+	}
+}
+
+func TestLogSize(t *testing.T) {
+	var l Log
+	for range LogSize + 5 {
+		l.add("x")
+	}
+	if lines, next := l.Since(0, ""); len(lines) != LogSize || next != LogSize+5 {
+		t.Error(len(lines), next)
+	}
+	l.Clear()
+	l.add("y")
+	if lines, _ := l.Since(0, ""); len(lines) != 1 {
+		t.Error(lines)
 	}
 }

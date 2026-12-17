@@ -14,6 +14,11 @@ Linux:   run ./hi-host (or "hi host" from the menu if you installed the .deb).
 Sites are online while the window is open, and start again the next time you open
 it. Other computers cannot reach the ports directly, only through hi proxy.
 
+"Show log" lists who opens which page and why something fails, like the access log
+of nginx. Type in the filter to see only one port, domain, page or error. Visitors
+who come through hi proxy are called hi-visitor, since the hi network does not
+tell sites their address. The last 2000 requests are kept until you close hi host.
+
 A folder's index.html is its first page. A folder without one shows a list of its
 files, so only choose folders that everyone may see. Names that start with a dot,
 such as .git and .env, are never served, nor are links that lead out of the folder.

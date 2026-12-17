@@ -43,6 +43,7 @@ type entry struct {
 
 // Host runs the sites and keeps their list in a file.
 type Host struct {
+	Log  Log // every request to any site
 	path string
 
 	mu    sync.Mutex
@@ -75,7 +76,7 @@ func Open(path string) (*Host, error) {
 	for _, s := range f.Sites {
 		e := &entry{Site: s}
 		if !s.Stopped {
-			e.start()
+			e.start(&h.Log)
 		}
 		h.sites = append(h.sites, e)
 	}
@@ -150,7 +151,7 @@ func (h *Host) Add(dir string, port int) error {
 		return fmt.Errorf("Port %d already serves %s.", port, h.sites[i].Dir)
 	}
 	e := &entry{Site: Site{Dir: filepath.Clean(dir), Port: port}}
-	if err := e.start(); err != nil {
+	if err := e.start(&h.Log); err != nil {
 		return fmt.Errorf("Port %d: %w.", port, err)
 	}
 	h.sites = append(h.sites, e)
@@ -188,7 +189,7 @@ func (h *Host) SetRunning(port int, on bool) error {
 	e.Stopped = !on
 	var err error
 	if on {
-		if err = e.start(); err != nil {
+		if err = e.start(&h.Log); err != nil {
 			err = fmt.Errorf("Port %d: %w.", port, err)
 		}
 	}
@@ -214,7 +215,7 @@ func (h *Host) NextPort() int {
 // address is on the loopback interface only: the public way in is hi-proxy.
 func address(port int) string { return net.JoinHostPort("127.0.0.1", strconv.Itoa(port)) }
 
-func (e *entry) start() error {
+func (e *entry) start(requests *Log) error {
 	ln, err := net.Listen("tcp", address(e.Port))
 	if err != nil {
 		e.err = explain(err)
@@ -222,7 +223,7 @@ func (e *entry) start() error {
 	}
 	e.err = nil
 	e.srv = &http.Server{
-		Handler:           Handler(e.Dir),
+		Handler:           Handler(e.Dir, e.Port, requests),
 		ReadHeaderTimeout: 10 * time.Second,
 		IdleTimeout:       2 * time.Minute,
 	}

@@ -10,6 +10,7 @@ import "C"
 
 import (
 	"os"
+	"strings"
 	"unsafe"
 
 	"hi/internal/hosting"
@@ -73,3 +74,19 @@ func hostList() {
 		C.free(unsafe.Pointer(state))
 	}
 }
+
+// hostLog returns the requests after *next that contain filter, one per line, or
+// nil if there are none. The C side frees the text.
+//
+//export hostLog
+func hostLog(next *C.ulonglong, filter *C.char) *C.char {
+	lines, n := host.Log.Since(uint64(*next), C.GoString(filter))
+	*next = C.ulonglong(n)
+	if len(lines) == 0 {
+		return nil
+	}
+	return C.CString(strings.Join(lines, "\n") + "\n")
+}
+
+//export hostClearLog
+func hostClearLog() { host.Log.Clear() }

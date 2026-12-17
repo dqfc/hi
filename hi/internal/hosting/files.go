@@ -2,11 +2,16 @@ package hosting
 
 import (
 	"errors"
+	"io"
 	"io/fs"
 	"mime"
 	"net/http"
 	"os"
+	"path"
+	"path/filepath"
+	"strconv"
 	"strings"
+	"time"
 )
 
 func init() {
@@ -26,53 +31,116 @@ func init() {
 	}
 }
 
-// Handler serves the files below dir. Names that start with a dot, such as .git
-// and .env, are hidden, and links that lead out of dir are not followed.
-func Handler(dir string) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		// Opened for each request, so that the folder can be replaced meanwhile;
-		// Windows would not let anyone rename or delete it while it is open.
-		root, err := os.OpenRoot(dir)
-		if err != nil {
-			http.Error(w, "The folder of this site is missing.", http.StatusNotFound)
+// Handler serves the files below dir and notes each request in log. Names that
+// start with a dot, such as .git and .env, are hidden, and links that lead out of
+// dir are not followed.
+func Handler(dir string, port int, log *Log) http.Handler {
+	return http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
+		start := time.Now()
+		w := &response{ResponseWriter: rw, head: r.Method == "HEAD"}
+		serve(w, r, dir)
+		if w.status == 0 {
+			w.WriteHeader(http.StatusOK)
+		}
+		log.add(logLine(port, r, w, start))
+	})
+}
+
+func serve(w *response, r *http.Request, dir string) {
+	if r.Method != "GET" && r.Method != "HEAD" {
+		w.Header().Set("Allow", "GET, HEAD")
+		w.reason = "only files are served, so " + quote(r.Method) + " is not possible"
+		w.WriteHeader(http.StatusMethodNotAllowed)
+		return
+	}
+	// Opened for each request, so that the folder can be replaced meanwhile;
+	// Windows would not let anyone rename or delete it while it is open.
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		w.reason = "the folder of the site cannot be opened: " + quote(dir)
+		w.WriteHeader(http.StatusNotFound)
+		return
+	}
+	defer root.Close()
+	files := visible{root.FS(), dir, &w.reason}
+	// Ask again each time, so that edited files show up at once.
+	w.Header().Set("Cache-Control", "no-cache")
+	if strings.HasSuffix(r.URL.Path, "/") {
+		if page, ok := folder(files, path.Clean("/"+r.URL.Path)); ok {
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			w.Header().Set("Content-Length", strconv.Itoa(len(page)))
+			io.WriteString(w, page)
 			return
 		}
-		defer root.Close()
-		// Ask again each time, so that edited files show up at once.
-		w.Header().Set("Cache-Control", "no-cache")
-		http.FileServerFS(visible{root.FS()}).ServeHTTP(w, r)
-	})
+	}
+	http.FileServerFS(files).ServeHTTP(w, r)
+}
+
+// folder returns the list of files of a folder that has no index.html.
+func folder(files visible, name string) (string, bool) {
+	inner := strings.TrimPrefix(name, "/")
+	if inner == "" {
+		inner = "."
+	}
+	f, err := files.Open(inner)
+	if err != nil {
+		return "", false
+	}
+	defer f.Close()
+	d, ok := f.(fs.ReadDirFile)
+	if st, err := f.Stat(); err != nil || !st.IsDir() || !ok {
+		return "", false
+	}
+	if i, err := files.Open(path.Join(inner, "index.html")); err == nil {
+		i.Close()
+		return "", false
+	}
+	entries, err := d.ReadDir(-1)
+	if err != nil {
+		return "", false
+	}
+	if name != "/" {
+		name += "/"
+	}
+	return listing(files, name, entries), true
 }
 
 func hidden(name string) bool {
 	return strings.HasPrefix(name, ".") && name != "." && name != ".well-known"
 }
 
-// visible is a file system without its hidden names.
-type visible struct{ fs.FS }
+// visible is a file system without its hidden names. It notes why the last file
+// could not be opened.
+type visible struct {
+	fs.FS
+	dir    string
+	reason *string
+}
 
 func (v visible) Open(name string) (fs.File, error) {
+	fail := func(why string, err error) (fs.File, error) {
+		*v.reason = why + ": " + quote(filepath.Join(v.dir, filepath.FromSlash(name)))
+		return nil, &fs.PathError{Op: "open", Path: name, Err: err}
+	}
 	for _, part := range strings.Split(name, "/") {
 		if hidden(part) {
-			return nil, &fs.PathError{Op: "open", Path: name, Err: fs.ErrNotExist}
+			return fail("names that start with a dot are not served", fs.ErrNotExist)
 		}
 	}
 	f, err := v.FS.Open(name)
-	if err != nil {
-		if !errors.Is(err, fs.ErrPermission) {
-			err = fs.ErrNotExist // also for links that lead out
-		}
-		return nil, &fs.PathError{Op: "open", Path: name, Err: err}
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		return fail("there is no such file", fs.ErrNotExist)
+	case errors.Is(err, fs.ErrPermission):
+		return fail("hi-host may not read this file", fs.ErrPermission)
+	case err != nil: // also for links that lead out
+		return fail("cannot be opened ("+err.Error()+")", fs.ErrNotExist)
 	}
 	osf, ok := f.(*os.File)
-	if !ok {
-		f.Close()
-		return nil, errors.New("not a file of this computer")
-	}
 	// Reading a pipe or a device could wait forever.
-	if st, err := f.Stat(); err != nil || !st.IsDir() && !st.Mode().IsRegular() {
+	if st, err := f.Stat(); !ok || err != nil || !st.IsDir() && !st.Mode().IsRegular() {
 		f.Close()
-		return nil, &fs.PathError{Op: "open", Path: name, Err: fs.ErrNotExist}
+		return fail("not an ordinary file", fs.ErrNotExist)
 	}
 	return visibleFile{osf}, nil
 }

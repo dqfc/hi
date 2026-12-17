@@ -113,6 +113,99 @@ static void on_browse(GtkButton *b, gpointer p) {
 	gtk_native_dialog_show(GTK_NATIVE_DIALOG(d));
 }
 
+// The log window, or NULL while it is closed.
+static GtkWidget *log_win, *log_text, *log_scroll, *log_filter;
+static unsigned long long log_next;
+static guint log_timer;
+
+static gboolean log_update(gpointer unused) {
+	char *lines = hostLog(&log_next, (char *)gtk_editable_get_text(GTK_EDITABLE(log_filter)));
+	if (!lines)
+		return G_SOURCE_CONTINUE;
+	GtkTextBuffer *b = gtk_text_view_get_buffer(GTK_TEXT_VIEW(log_text));
+	GtkAdjustment *a = gtk_scrolled_window_get_vadjustment(GTK_SCROLLED_WINDOW(log_scroll));
+	// Follow the newest line, unless someone scrolled up to read.
+	gboolean follow = gtk_adjustment_get_value(a) + gtk_adjustment_get_page_size(a) >= gtk_adjustment_get_upper(a) - 20;
+	GtkTextIter end, cut;
+	gtk_text_buffer_get_end_iter(b, &end);
+	gtk_text_buffer_insert(b, &end, lines, -1);
+	free(lines);
+	int extra = gtk_text_buffer_get_line_count(b) - 1 - 2000; // LogSize
+	if (extra > 0) {
+		gtk_text_buffer_get_start_iter(b, &end);
+		gtk_text_buffer_get_iter_at_line(b, &cut, extra);
+		gtk_text_buffer_delete(b, &end, &cut);
+	}
+	if (follow) {
+		gtk_text_buffer_get_end_iter(b, &end);
+		GtkTextMark *m = gtk_text_buffer_create_mark(b, NULL, &end, FALSE);
+		gtk_text_view_scroll_to_mark(GTK_TEXT_VIEW(log_text), m, 0, TRUE, 0, 1);
+		gtk_text_buffer_delete_mark(b, m);
+	}
+	return G_SOURCE_CONTINUE;
+}
+
+static void log_restart(GtkWidget *w, gpointer unused) {
+	log_next = 0;
+	gtk_text_buffer_set_text(gtk_text_view_get_buffer(GTK_TEXT_VIEW(log_text)), "", -1);
+	log_update(NULL);
+}
+
+static void on_log_clear(GtkButton *w, gpointer unused) {
+	hostClearLog();
+	log_restart(NULL, NULL);
+}
+
+static void on_log_closed(GtkWidget *w, gpointer unused) {
+	g_source_remove(log_timer);
+	log_win = NULL;
+}
+
+static void on_log(GtkButton *w, gpointer unused) {
+	if (log_win) {
+		gtk_window_present(GTK_WINDOW(log_win));
+		return;
+	}
+	log_win = gtk_window_new();
+	gtk_window_set_title(GTK_WINDOW(log_win), "hi host log");
+	gtk_window_set_default_size(GTK_WINDOW(log_win), 860, 420);
+	gtk_window_set_application(GTK_WINDOW(log_win), gtk_window_get_application(GTK_WINDOW(win)));
+
+	log_filter = gtk_search_entry_new();
+	gtk_widget_set_hexpand(log_filter, TRUE);
+	gtk_widget_set_tooltip_text(log_filter, "Show only requests with this text: a port, domain, page, address or \" 404 \"");
+	g_signal_connect(log_filter, "search-changed", G_CALLBACK(log_restart), NULL);
+	GtkWidget *clear = gtk_button_new_with_mnemonic("_Clear");
+	g_signal_connect(clear, "clicked", G_CALLBACK(on_log_clear), NULL);
+	GtkWidget *bar = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
+	gtk_box_append(GTK_BOX(bar), gtk_label_new("Filter"));
+	gtk_box_append(GTK_BOX(bar), log_filter);
+	gtk_box_append(GTK_BOX(bar), clear);
+
+	log_text = gtk_text_view_new();
+	gtk_text_view_set_editable(GTK_TEXT_VIEW(log_text), FALSE);
+	gtk_text_view_set_monospace(GTK_TEXT_VIEW(log_text), TRUE);
+	log_scroll = gtk_scrolled_window_new();
+	gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(log_scroll), log_text);
+	gtk_scrolled_window_set_has_frame(GTK_SCROLLED_WINDOW(log_scroll), TRUE);
+	gtk_widget_set_vexpand(log_scroll, TRUE);
+
+	GtkWidget *all = box(GTK_ORIENTATION_VERTICAL, 8, 12);
+	gtk_box_append(GTK_BOX(all), bar);
+	gtk_box_append(GTK_BOX(all), log_scroll);
+	gtk_window_set_child(GTK_WINDOW(log_win), all);
+	g_signal_connect(log_win, "destroy", G_CALLBACK(on_log_closed), NULL);
+	log_restart(NULL, NULL);
+	log_timer = g_timeout_add(500, log_update, NULL);
+	gtk_window_present(GTK_WINDOW(log_win));
+}
+
+// Closing the main window ends the program, even if the log is still open.
+static void on_closed(GtkWidget *w, gpointer unused) {
+	if (log_win)
+		gtk_window_destroy(GTK_WINDOW(log_win));
+}
+
 static void activate(GtkApplication *app, gpointer unused) {
 	if (win) { // hi-host was started a second time
 		gtk_window_present(GTK_WINDOW(win));
@@ -173,12 +266,21 @@ static void activate(GtkApplication *app, gpointer unused) {
 	gtk_widget_set_visible(problem, FALSE);
 	GtkWidget *note = text(hint, "dim-label");
 	gtk_label_set_wrap(GTK_LABEL(note), TRUE);
+	gtk_widget_set_hexpand(note, TRUE);
+	GtkWidget *log = gtk_button_new_with_mnemonic("Show _log");
+	gtk_widget_set_tooltip_text(log, "See who opens which page, and what fails");
+	gtk_widget_set_valign(log, GTK_ALIGN_CENTER);
+	g_signal_connect(log, "clicked", G_CALLBACK(on_log), NULL);
+	GtkWidget *foot = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 12);
+	gtk_box_append(GTK_BOX(foot), note);
+	gtk_box_append(GTK_BOX(foot), log);
+	g_signal_connect(win, "destroy", G_CALLBACK(on_closed), NULL);
 
 	GtkWidget *all = box(GTK_ORIENTATION_VERTICAL, 12, 12);
 	gtk_box_append(GTK_BOX(all), scroll);
 	gtk_box_append(GTK_BOX(all), form);
 	gtk_box_append(GTK_BOX(all), problem);
-	gtk_box_append(GTK_BOX(all), note);
+	gtk_box_append(GTK_BOX(all), foot);
 	gtk_window_set_child(GTK_WINDOW(win), all);
 	refresh(NULL);
 	gtk_widget_grab_focus(folder);

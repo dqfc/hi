@@ -72,16 +72,18 @@ const (
 	wmSetFont, wmNotify, wmCommand         = 0x30, 0x4E, 0x111
 	wmGetMinMaxInfo                        = 0x24
 
-	lvmDeleteAll, lvmGetNext, lvmSetColWidth    = 0x1009, 0x100C, 0x101E
-	lvmSetItemState, lvmSetExStyle              = 0x102B, 0x1036
-	lvmInsertItem, lvmInsertCol, lvmSetText     = 0x104D, 0x1061, 0x1074
-	lvnItemChanged, nmDblClk                    = -101, -3
-	lvisFocusedSelected                         = 3
-	swShow, swRestore                           = 5, 9
-	mbIconError, mbIconWarning                  = 0x10, 0x30
-	bifReturnOnlyFSDirs, bifNewDialogStyle      = 1, 0x40
-	errorAlreadyExists                          = windows.ERROR_ALREADY_EXISTS
-	idAdd, idBrowse, idOpen, idToggle, idRemove = 1, 101, 102, 103, 104
+	esAutoHScroll = 0x80
+
+	lvmDeleteAll, lvmGetNext, lvmSetColWidth           = 0x1009, 0x100C, 0x101E
+	lvmSetItemState, lvmSetExStyle                     = 0x102B, 0x1036
+	lvmInsertItem, lvmInsertCol, lvmSetText            = 0x104D, 0x1061, 0x1074
+	lvnItemChanged, nmDblClk                           = -101, -3
+	lvisFocusedSelected                                = 3
+	swShow, swRestore                                  = 5, 9
+	mbIconError, mbIconWarning                         = 0x10, 0x30
+	bifReturnOnlyFSDirs, bifNewDialogStyle             = 1, 0x40
+	errorAlreadyExists                                 = windows.ERROR_ALREADY_EXISTS
+	idAdd, idBrowse, idOpen, idToggle, idRemove, idLog = 1, 101, 102, 103, 104, 107
 )
 
 type rect struct{ left, top, right, bottom int32 }
@@ -170,12 +172,13 @@ type browseInfo struct {
 type minMaxInfo struct{ reserved, maxSize, maxPos, minTrack, maxTrack struct{ x, y int32 } }
 
 var (
-	host                                   *hosting.Host
-	shown                                  []hosting.Status // the rows of the list
-	win, list, folder, port                uintptr
-	openB, toggleB, removeB, addB, browseB uintptr
-	folderL, portL, hintL                  uintptr
-	dpi                                    = 96
+	host                                         *hosting.Host
+	shown                                        []hosting.Status // the rows of the list
+	win, list, folder, port                      uintptr
+	openB, toggleB, removeB, addB, browseB, logB uintptr
+	folderL, portL, hintL                        uintptr
+	inst, font                                   uintptr
+	dpi                                          = 96
 )
 
 func str(s string) *uint16 {
@@ -223,7 +226,7 @@ func gui(open func() (*hosting.Host, error)) {
 	}
 	releaseDC.Call(0, dc)
 
-	inst, _, _ := getModuleHandle.Call(0)
+	inst, _, _ = getModuleHandle.Call(0)
 	icon, _, _ := loadIcon.Call(0, 32512)
 	cursor, _, _ := loadCursor.Call(0, 32512)
 	wc := wndClassEx{proc: windows.NewCallback(wndProc), instance: inst, icon: icon, cursor: cursor,
@@ -239,28 +242,25 @@ func gui(open func() (*hosting.Host, error)) {
 	}
 
 	// Made in the order of the Tab key.
-	var font uintptr
 	ncm := nonClientMetrics{}
 	ncm.size = uint32(unsafe.Sizeof(ncm))
 	if ok, _, _ := systemParametersInfo.Call(0x29, uintptr(ncm.size), ptr(&ncm), 0); ok != 0 {
 		font, _, _ = createFontIndirect.Call(ptr(&ncm.message))
 	}
 	control := func(class, text string, ex, style, id uintptr) uintptr {
-		h, _, _ := createWindowEx.Call(ex, ptr(str(class)), ptr(str(text)), wsChild|wsVisible|style,
-			0, 0, 0, 0, win, id, inst, 0)
-		sendMessage.Call(h, wmSetFont, font, 1)
-		return h
+		return newControl(win, class, text, ex, style, id)
 	}
-	const autoHScroll, number, defButton = 0x80, 0x2000, 1
+	const number, defButton = 0x2000, 1
 	list = control("SysListView32", "Sites", wsExClientEdge, wsTabStop|0xD, 100) // report, one selection, always shown
 	openB = control("BUTTON", "&Open in browser", 0, wsTabStop, idOpen)
 	toggleB = control("BUTTON", "&Stop", 0, wsTabStop, idToggle)
 	removeB = control("BUTTON", "&Remove", 0, wsTabStop, idRemove)
+	logB = control("BUTTON", "Show &log", 0, wsTabStop, idLog)
 	folderL = control("STATIC", "&Folder", 0, 0, 0)
-	folder = control("EDIT", "", wsExClientEdge, wsTabStop|autoHScroll, 105)
+	folder = control("EDIT", "", wsExClientEdge, wsTabStop|esAutoHScroll, 105)
 	browseB = control("BUTTON", "&Browse...", 0, wsTabStop, idBrowse)
 	portL = control("STATIC", "&Port", 0, 0, 0)
-	port = control("EDIT", strconv.Itoa(host.NextPort()), wsExClientEdge, wsTabStop|autoHScroll|number, 106)
+	port = control("EDIT", strconv.Itoa(host.NextPort()), wsExClientEdge, wsTabStop|esAutoHScroll|number, 106)
 	addB = control("BUTTON", "&Add", 0, wsTabStop|defButton, idAdd)
 	hintL = control("STATIC", hint, 0, 0, 0)
 
@@ -279,7 +279,11 @@ func gui(open func() (*hosting.Host, error)) {
 		if r, _, _ := getMessage.Call(ptr(&m), 0, 0, 0); int32(r) <= 0 {
 			return
 		}
-		if r, _, _ := isDialogMessage.Call(win, ptr(&m)); r == 0 {
+		r, _, _ := isDialogMessage.Call(win, ptr(&m))
+		if r == 0 && logWin != 0 {
+			r, _, _ = isDialogMessage.Call(logWin, ptr(&m))
+		}
+		if r == 0 {
 			translateMessage.Call(ptr(&m))
 			dispatchMessage.Call(ptr(&m))
 		}
@@ -304,6 +308,13 @@ func modernControls() {
 	}
 }
 
+func newControl(parent uintptr, class, text string, ex, style, id uintptr) uintptr {
+	h, _, _ := createWindowEx.Call(ex, ptr(str(class)), ptr(str(text)), wsChild|wsVisible|style,
+		0, 0, 0, 0, parent, id, inst, 0)
+	sendMessage.Call(h, wmSetFont, font, 1)
+	return h
+}
+
 func move(h uintptr, x, y, w, height int) {
 	moveWindow.Call(h, uintptr(x), uintptr(y), uintptr(max(w, 0)), uintptr(max(height, 0)), 1)
 }
@@ -325,6 +336,7 @@ func layout() {
 		move(b.h, x, buttonY, b.w, bh)
 		x += b.w + g
 	}
+	move(logB, w-m-px(80), buttonY, px(80), bh)
 	label := px(5) // brings the text level with the boxes
 	move(folderL, m, formY+label, px(44), bh-label)
 	right := w - m - px(80)
@@ -432,6 +444,9 @@ func command(id int) {
 			setWindowText.Call(port, ptr(str(strconv.Itoa(host.NextPort()))))
 			i = len(host.Sites()) - 1
 		}
+	case idLog:
+		showLog()
+		return
 	case idOpen:
 		if i >= 0 && shown[i].Running {
 			shellExecute.Call(win, ptr(str("open")), ptr(str(shown[i].URL())), 0, 0, swShow)
