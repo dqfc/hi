@@ -133,6 +133,10 @@ table.form>tbody>tr>td{display:block;width:auto;text-align:left}
 <tr><td class="a">Use <b>{{.User.Username}}</b> on {{.D.Site}}? {{if ne .D.Site "forum.hi"}}Your username will be shown with what you upload.{{else}}The forum will show your username and your domains.{{end}}</td></tr>
 <tr><td class="b" align="center">{{button .CSRF "/authorize" "Link and continue" "state" .D.State "site" .D.Site}} <a class="btn" href="hi://{{.D.Site}}/">Cancel</a></td></tr></table>{{template "end" .}}{{end}}
 
+{{define "signin"}}{{template "top" .}}{{template "table"}}<tr><td class="h">{{soft .D.Site}}</td></tr>
+<tr><td class="a"><b>{{soft .D.Site}}</b>, a site of <a href="hi://forum.hi/user/{{.D.Owner}}">{{.D.Owner}}</a>, asks who you are. If you continue, it learns your username, <b>{{.User.Username}}</b>, and the number of your account. It does not get your password and cannot use your account.</td></tr>
+<tr><td class="b" align="center">{{button .CSRF "/signin" "Log in to this site" "client_id" .D.Site "redirect_uri" .D.Back "state" .D.State "code_challenge" .D.Challenge}} <a class="btn" href="{{.D.No}}">Cancel</a></td></tr></table>{{template "end" .}}{{end}}
+
 {{define "whois"}}{{template "top" .}}<form method="get" action="/">{{template "table"}}<tr><td class="h">Domain lookup</td></tr><tr><td class="a" align="center">Domain: <input class="x" type="text" name="q" size="30" value="{{.D.Q}}"> <input class="btn" type="submit" value="Look Up"></td></tr></table></form>
 {{if .D.Builtin}}{{template "table"}}<tr><td class="a"><b>{{.D.Name}}</b> is run by the central server.</td></tr></table>
 {{else if .D.Found}}{{with .D.Found}}{{template "table"}}<tr><td class="h" colspan="2">Record for {{.Name}}</td></tr>

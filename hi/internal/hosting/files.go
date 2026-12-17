@@ -15,6 +15,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -41,31 +42,42 @@ type site struct {
 	port int
 	log  *Log
 
-	mu    sync.Mutex
-	cache map[string]cached // .htaccess files by folder
+	scripts *atomic.Bool // whether JavaScript pages may run
+	data    *siteData    // what they save
+
+	mu          sync.Mutex
+	cache       map[string]cached // .htaccess files by folder
+	scriptCache map[string]cachedScript
 }
 
-// Handler serves the files below dir and notes each request in log. Names that
+func newSite(dir string, port int, log *Log, scripts *atomic.Bool, data *siteData) *site {
+	return &site{dir: dir, port: port, log: log, scripts: scripts, data: data,
+		cache: map[string]cached{}, scriptCache: map[string]cachedScript{}}
+}
+
+// ServeHTTP serves the files below dir and notes each request in log. Names that
 // start with a dot, such as .git and .env, are hidden, and links that lead out of
 // dir are not followed. .htaccess files are obeyed.
-func Handler(dir string, port int, log *Log) http.Handler {
-	s := &site{dir: dir, port: port, log: log, cache: map[string]cached{}}
-	return http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
-		start := time.Now()
-		w := &response{ResponseWriter: rw, head: r.Method == "HEAD"}
-		s.serve(w, r)
-		if w.status == 0 {
-			w.WriteHeader(http.StatusOK)
-		}
-		log.add(logLine(port, r, w, start))
-	})
+func (s *site) ServeHTTP(rw http.ResponseWriter, r *http.Request) {
+	start := time.Now()
+	w := &response{ResponseWriter: rw, head: r.Method == "HEAD"}
+	s.serve(w, r)
+	if w.status == 0 {
+		w.WriteHeader(http.StatusOK)
+	}
+	s.log.add(logLine(s.port, r, w, start))
 }
 
 func (s *site) serve(w *response, r *http.Request) {
-	if r.Method != "GET" && r.Method != "HEAD" {
+	scripts := s.scripts.Load()
+	if r.Method != "GET" && r.Method != "HEAD" && !(r.Method == "POST" && scripts) {
 		w.Header().Set("Allow", "GET, HEAD")
 		w.reason = "only files are served, so " + quote(r.Method) + " is not possible"
 		w.WriteHeader(http.StatusMethodNotAllowed)
+		return
+	}
+	if scripts && r.Method == "GET" && r.URL.Path == signInPath {
+		s.finishSignIn(w, r)
 		return
 	}
 	// Opened for each request, so that the folder can be replaced meanwhile;
@@ -98,6 +110,14 @@ func (s *site) serve(w *response, r *http.Request) {
 		}
 		fail(status, "a rule in .htaccess")
 	}
+	notPosted := func() bool { // only JavaScript pages take forms
+		if r.Method != "POST" {
+			return true
+		}
+		w.Header().Set("Allow", "GET, HEAD")
+		fail(405, "only "+ScriptExt+" pages can receive a form")
+		return false
+	}
 	var rulesDone, fellBack bool // no more rewriting; FallbackResource was used
 	var contentType string
 	for round := 0; ; round++ {
@@ -106,7 +126,7 @@ func (s *site) serve(w *response, r *http.Request) {
 			return
 		}
 		t.again = round > 0
-		if c, err = s.settingsFor(root, t.path); err != nil {
+		if c, err = s.settingsFor(root, t.path, r.Method == "POST"); err != nil {
 			fail(500, err.Error())
 			return
 		}
@@ -197,8 +217,19 @@ func (s *site) serve(w *response, r *http.Request) {
 				fail(404, "this is a file, so its address has no / at the end")
 				return
 			}
-			if e := path.Ext(strings.ToLower(name)); strings.HasPrefix(e, ".php") || e == ".phtml" || e == ".phar" || f.programs[e] {
+			if strings.EqualFold(path.Ext(name), ScriptExt) {
+				if !scripts {
+					fail(403, "scripts are turned off for this site in hi-host")
+					return
+				}
+				s.runScript(w, r, files, inner, file, fail)
+				return
+			}
+			if isProgram(name) || f.programs[path.Ext(strings.ToLower(name))] {
 				fail(403, "this is a program; hi-host cannot run it and does not show its source")
+				return
+			}
+			if !notPosted() {
 				return
 			}
 			s.send(w, r, f, name, st, file, contentType)
@@ -213,7 +244,7 @@ func (s *site) serve(w *response, r *http.Request) {
 			goTo(http.StatusMovedPermanently, to)
 			return
 		}
-		if next := s.indexOf(files, f, t.path); next != "" {
+		if next := s.indexOf(files, f, t.path, scripts); next != "" {
 			t.path, rulesDone = next, true
 			continue
 		}
@@ -222,6 +253,9 @@ func (s *site) serve(w *response, r *http.Request) {
 		}
 		if f.indexes != nil && !*f.indexes {
 			fail(403, "there is no index file, and .htaccess forbids the list of files")
+			return
+		}
+		if !notPosted() {
 			return
 		}
 		page, err := s.folder(files, c, r, t.path)
@@ -238,8 +272,14 @@ func (s *site) serve(w *response, r *http.Request) {
 }
 
 // indexOf returns the address of the first page of a folder, if it has one.
-func (s *site) indexOf(files visible, f *section, dir string) string {
-	for _, name := range f.index {
+func (s *site) indexOf(files visible, f *section, dir string, scripts bool) string {
+	names := f.index
+	if names == nil {
+		if names = []string{"index.html"}; scripts {
+			names = []string{"index" + ScriptExt, "index.html"}
+		}
+	}
+	for _, name := range names {
 		next := name
 		if !strings.HasPrefix(name, "/") {
 			next = dir + name
@@ -374,7 +414,7 @@ func (s *site) fail(w *response, t *state, files visible, c *settings, status in
 func (s *site) errorFile(t *state, files visible, doc string) (string, string) {
 	doc, _, _ = strings.Cut(doc, "?")
 	doc = cleanPath(doc)
-	c, err := s.settingsFor(t.root, doc)
+	c, err := s.settingsFor(t.root, doc, false)
 	if err != nil {
 		return "", ""
 	}
@@ -388,7 +428,7 @@ func (s *site) errorFile(t *state, files visible, doc string) (string, string) {
 	}
 	defer f.Close()
 	e := path.Ext(strings.ToLower(name))
-	if st, err := f.Stat(); err != nil || !st.Mode().IsRegular() || strings.HasPrefix(e, ".php") {
+	if st, err := f.Stat(); err != nil || !st.Mode().IsRegular() || isProgram(name) {
 		return "", ""
 	}
 	b, err := io.ReadAll(io.LimitReader(f, 1<<20))
@@ -400,6 +440,14 @@ func (s *site) errorFile(t *state, files visible, doc string) (string, string) {
 		typ = "text/html; charset=utf-8"
 	}
 	return string(b), typ
+}
+
+// isProgram finds files whose text is the source of a program, also in copies
+// such as page.php.bak. It may hold passwords and is never shown.
+func isProgram(name string) bool {
+	name = strings.ToLower(name)
+	return strings.Contains(name, ".php") || strings.Contains(name, ScriptExt) ||
+		strings.HasSuffix(name, ".phtml") || strings.HasSuffix(name, ".phar")
 }
 
 func hidden(name string) bool {

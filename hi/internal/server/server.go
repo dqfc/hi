@@ -43,7 +43,7 @@ type Server struct {
 
 	mu    sync.Mutex
 	links map[string]*linkReq // pending device links by code
-	codes map[string]authCode // sign-in codes for forum.hi, img.hi and hosehbo.hi
+	codes map[string]authCode // sign-in codes for other sites, by hash
 }
 
 type linkReq struct {
@@ -53,10 +53,12 @@ type linkReq struct {
 }
 
 type authCode struct {
-	user    int64
-	site    string
-	state   string
-	expires time.Time
+	user  int64
+	site  string
+	state string
+	// For sites other than the built-in ones, see signin.go
+	challenge string
+	expires   time.Time
 }
 
 func New(st *Store, ix *Index, im *Images, vid *Videos) (*Server, error) {
@@ -466,6 +468,7 @@ func (s *Server) apiRoutes() http.Handler {
 	})
 	m.HandleFunc("POST /_hi/link/start", s.linkStart)
 	m.HandleFunc("POST /_hi/link/poll", s.linkPoll)
+	m.HandleFunc("POST /_hi/signin", s.signInFinish)
 	auth := func(f func(http.ResponseWriter, *http.Request, *User, int64)) http.HandlerFunc {
 		return func(w http.ResponseWriter, r *http.Request) {
 			tok, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")

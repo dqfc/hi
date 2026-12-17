@@ -57,6 +57,11 @@ func hostSetRunning(port, on C.int) *C.char {
 	return cError(host.SetRunning(int(port), on != 0))
 }
 
+//export hostSetScripts
+func hostSetScripts(port, on C.int) *C.char {
+	return cError(host.SetScripts(int(port), on != 0))
+}
+
 //export hostNextPort
 func hostNextPort() C.int { return C.int(host.NextPort()) }
 
@@ -68,7 +73,11 @@ func hostList() {
 		if s.Running {
 			on = 1
 		}
-		C.ui_row(dir, url, state, C.int(s.Port), on)
+		scripts := C.int(0)
+		if s.Scripts {
+			scripts = 1
+		}
+		C.ui_row(dir, url, state, C.int(s.Port), on, scripts)
 		C.free(unsafe.Pointer(dir))
 		C.free(unsafe.Pointer(url))
 		C.free(unsafe.Pointer(state))

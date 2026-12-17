@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"golang.org/x/crypto/bcrypt"
@@ -26,7 +27,7 @@ func try(t *testing.T, files map[string]string, asks ...ask) *Log {
 	for name, text := range files {
 		write(t, filepath.Join(dir, name), strings.ReplaceAll(text, "DIR", filepath.ToSlash(dir)))
 	}
-	h := Handler(dir, 80, log)
+	h := newSite(dir, 80, log, new(atomic.Bool), nil)
 	for _, a := range asks {
 		r := httptest.NewRequest("GET", "http://hello.hi"+a.path, nil)
 		r.RemoteAddr = "127.0.0.1:5"
@@ -260,7 +261,7 @@ Header set X-Css yes
 		write(t, filepath.Join(dir, f), "some text")
 	}
 	log := &Log{}
-	h := Handler(dir, 80, log)
+	h := newSite(dir, 80, log, new(atomic.Bool), nil)
 	get := func(path string) http.Header {
 		w := httptest.NewRecorder()
 		h.ServeHTTP(w, httptest.NewRequest("GET", path, nil))
@@ -291,13 +292,13 @@ Header set X-Css yes
 func TestParse(t *testing.T) {
 	for _, bad := range []string{"<Files x>", "</Files>", "<If \"true\">\n</If>", "RewriteRule ( x", "RewriteRule ^ x [P]", "RewriteCond a b",
 		"RewriteCond %{NOPE} x\nRewriteRule a b", "Header set \"x", "Require", "Require expr x", "Deny from example.com", "AllowFrom x", "<Directory />\n</Directory>", "SetHandler server-status"} {
-		if _, err := parseHtaccess(bad); err == nil {
+		if _, err := parseHtaccess(bad, false); err == nil {
 			t.Errorf("%q was accepted", bad)
 		}
 	}
 	for _, good := range []string{"", "\ufeffOptions All -Indexes\r\n", "Header set A \\\n b", "<IfVersion >= 2.4>\nRequire all granted\n</IfVersion>\n<IfVersion < 2.4>\nnope\n</IfVersion>",
 		"<IfModule mod_nope.c>\n<Files x>\nnope\n</Files>\n</IfModule>", "ExpiresDefault A3600", "php_value memory_limit 1G"} {
-		if _, err := parseHtaccess(good); err != nil {
+		if _, err := parseHtaccess(good, false); err != nil {
 			t.Errorf("%q: %v", good, err)
 		}
 	}

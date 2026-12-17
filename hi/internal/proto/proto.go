@@ -124,6 +124,12 @@ type Me struct {
 	Domains  []string `json:"domains"`
 }
 
+// SignedIn tells a site who logged in with a hi account. The ID never changes.
+type SignedIn struct {
+	ID       string `json:"id"`
+	Username string `json:"username"`
+}
+
 type Error struct {
 	Error string `json:"error"`
 }

@@ -22,8 +22,8 @@ tell sites their address. The last 2000 requests are kept until you close hi hos
 A folder's index.html is its first page. A folder without one shows a list of its
 files, so only choose folders that everyone may see. Names that start with a dot,
 such as .git and .env, are never served, nor are links that lead out of the folder.
-Hosting is for plain files only: programs such as PHP do not run, and .php files are
-refused, so that nobody can read their source.
+Programs such as PHP do not run, and .php files are refused, so that nobody can read
+their source. JavaScript pages do run if you allow it, see below.
 
 .htaccess
 ---------
@@ -45,3 +45,43 @@ Works as in Apache 2.4, in every folder, and changes count at once:
 - For visitors of a hi domain %{HTTPS} is "on"; on this computer it is "off".
 - AuthUserFile is a full path, or starts from the folder of the site. Make the file
   with htpasswd -B; MD5 and SHA passwords work too.
+
+JavaScript pages
+----------------
+A file that ends in .jshtml is a page with JavaScript that runs on this computer, as
+in JSP or PHP. Visitors only get the result. Turn on "Scripts" ("Allow scripts" on
+Windows) for a site first, and only for pages you trust. The folder "demo" is a
+guestbook where people log in with their hi account (with the .deb it is in
+/usr/share/hi-host/demo; copy it to your own folder to change it).
+
+  <% code %>      runs code
+  <%= value %>    writes a value, made safe for HTML. Use this for all that visitors send
+  <%- html %>     writes HTML as it is
+  <%-- note --%>  is left out
+
+  query.name, form.name, cookies.name    what the visitor sent, as text
+  request.method .path .url .host .ip .headers .body .values("name")
+  response.status = 404                  response.redirect("/address")
+  response.setHeader("Name", "value")    response.cookie("name", "value", { days: 30 })
+  include("parts/top.jshtml", { title: "Home" })    read there as data.title
+  store.get("key", ifMissing)  store.set("key", value)  store.delete("key")  store.keys()
+  log("text")                            writes to the log window
+  write(html)  escapeHtml(text)  json(value) for use inside <script>  exit()
+  randomId()  hashPassword(text)  checkPassword(text, hash)
+
+Logging in with a hi account:
+
+  <% if (!hi.user) hi.login(); %>        asks at accounts.hi, then returns to this page
+  Hello <%= hi.user.name %>              hi.user.id never changes
+  hi.logout()                            hi.user is null afterwards, and before a login
+  hi.available                           false if the site is opened by its port
+
+- Logging in works through the hi domain of the site, not through http://127.0.0.1.
+- Put <input type="hidden" name="token" value="<%= hi.token %>"> in forms, and check
+  form.token === hi.token before you change anything, as the demo does.
+- What store saves is kept in one file for each folder, outside of it: in
+  ~/.config/hi-host/data, or %AppData%\hi-host\data on Windows. It holds up to 16 MB.
+  Pages that use store take turns, and if a page fails nothing of it is saved.
+- It is the language only: no Node, npm, files, network, uploads or timers. A page may
+  run for 5 seconds. Errors are shown in the log, never to visitors.
+- index.jshtml comes before index.html while scripts are on.

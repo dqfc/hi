@@ -1,0 +1,82 @@
+<%--
+  A guestbook that people sign with their hi account.
+
+  Everything between <% and %> runs on the computer of the site's owner. Visitors
+  only get the finished page. <%= %> writes a value and makes it safe, so nobody
+  can put HTML or scripts into a message.
+--%>
+<%
+const messages = store.get("messages", []);
+const me = hi.user;                       // { id, name }, or null if not logged in
+const isMine = (m) => me && m.userId === me.id;
+let problem = "";
+
+if (request.method === "POST") {
+  // Only forms of this page know the token.
+  if (form.token !== hi.token) {
+    problem = "The form was too old. Please try again.";
+  } else if (form.action === "login") {
+    hi.login("/");                        // goes to accounts.hi and comes back here
+  } else if (form.action === "logout") {
+    hi.logout();
+    response.redirect("/");
+  } else if (!me) {
+    problem = "Please log in first.";
+  } else if (form.action === "delete") {
+    store.set("messages", messages.filter((m) => !(m.id === form.id && isMine(m))));
+    response.redirect("/");
+  } else {
+    const text = (form.text || "").trim();
+    if (text === "" || text.length > 500) {
+      problem = "Write 1 to 500 characters.";
+    } else {
+      messages.unshift({ id: randomId(), userId: me.id, name: me.name, text, at: Date.now() });
+      store.set("messages", messages.slice(0, 200));
+      log(me.name, "signed the guestbook");
+      response.redirect("/");             // so that reloading does not send it again
+    }
+  }
+}
+
+include("parts/top.jshtml", { title: "Guestbook" });
+%>
+<% if (problem) { %>
+  <p class="problem"><%= problem %></p>
+<% } %>
+
+<% if (me) { %>
+  <form method="post" action="/">
+    <input type="hidden" name="token" value="<%= hi.token %>">
+    <p>You are logged in as <b><%= me.name %></b>.
+      <button name="action" value="logout">Log out</button></p>
+  </form>
+  <form method="post" action="/">
+    <input type="hidden" name="token" value="<%= hi.token %>">
+    <p><textarea name="text" rows="3" maxlength="500" placeholder="Your message"><%= form.text %></textarea></p>
+    <p><button name="action" value="sign">Sign the guestbook</button></p>
+  </form>
+<% } else if (hi.available) { %>
+  <form method="post" action="/">
+    <input type="hidden" name="token" value="<%= hi.token %>">
+    <p><button name="action" value="login">Log in with your hi account</button></p>
+  </form>
+<% } else { %>
+  <p class="problem">Logging in needs a hi domain. Add port <%= request.host.split(":")[1] || 80 %> in hi proxy,
+    then open this site as hi://your-name.hi in the hi browser.</p>
+<% } %>
+
+<h2><%= messages.length %> <%= messages.length === 1 ? "message" : "messages" %></h2>
+<% for (const m of messages) { %>
+  <div class="message">
+    <p class="who"><b><%= m.name %></b> on <%= new Date(m.at).toISOString().slice(0, 16).replace("T", " ") %> UTC</p>
+    <p class="text"><%= m.text %></p>
+    <% if (isMine(m)) { %>
+      <form method="post" action="/">
+        <input type="hidden" name="token" value="<%= hi.token %>">
+        <input type="hidden" name="id" value="<%= m.id %>">
+        <button name="action" value="delete">Delete</button>
+      </form>
+    <% } %>
+  </div>
+<% } %>
+<% include("parts/bottom.html"); %>

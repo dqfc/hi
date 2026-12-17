@@ -1,0 +1,10 @@
+body { max-width: 620px; margin: 24px auto; padding: 0 16px; font: 16px/1.5 Verdana, Arial, sans-serif; color: #222; background: #f4f6f8; }
+h1 { color: #1d4268; border-bottom: 3px solid #f0a020; }
+h2 { font-size: 18px; }
+textarea { width: 100%; box-sizing: border-box; font: inherit; }
+button { font: inherit; padding: 4px 12px; cursor: pointer; }
+.message { background: #fff; border: 1px solid #c5d0da; padding: 8px 12px; margin: 12px 0; }
+.message p { margin: 4px 0; }
+.text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.who, .foot { color: #666; font-size: 13px; }
+.problem { background: #ffe3d9; border: 1px solid #d08060; padding: 8px 12px; }

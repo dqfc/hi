@@ -201,13 +201,14 @@ var harmless = map[string]bool{
 }
 
 type htParser struct {
+	post  bool // read for a POST request, which <Limit> can single out
 	h     *htaccess
 	cur   *section // the file itself, or the <Files> being read
 	conds []rewriteCond
 }
 
-func parseHtaccess(text string) (*htaccess, error) {
-	p := &htParser{h: &htaccess{}}
+func parseHtaccess(text string, post bool) (*htaccess, error) {
+	p := &htParser{post: post, h: &htaccess{}}
 	p.cur = &p.h.section
 	text = strings.ReplaceAll(strings.TrimPrefix(text, "\ufeff"), "\r\n", "\n")
 	type open struct {
@@ -306,9 +307,11 @@ func (p *htParser) open(tag string, args []string) (bool, func() error, error) {
 		yes, err := ifVersion(args)
 		return !yes, nil, err
 	case "limit", "limitexcept":
-		// Only GET and HEAD are ever answered, and Apache treats them as one.
-		get := slices.ContainsFunc(args, func(a string) bool { return strings.EqualFold(a, "GET") || strings.EqualFold(a, "HEAD") })
-		return get != (tag == "limit"), nil, nil
+		// Apache treats GET and HEAD as one. Other methods than POST are never answered.
+		listed := slices.ContainsFunc(args, func(a string) bool {
+			return strings.EqualFold(a, "POST") == p.post && (p.post || strings.EqualFold(a, "GET") || strings.EqualFold(a, "HEAD"))
+		})
+		return listed != (tag == "limit"), nil, nil
 	case "files", "filesmatch":
 		if p.cur != &p.h.section {
 			return false, nil, errors.New("<Files> cannot be inside another <Files>")
@@ -760,7 +763,7 @@ type cached struct {
 }
 
 // htaccessIn returns the file of one folder, or nil if it has none.
-func (s *site) htaccessIn(root *os.Root, dir string) (*htaccess, error) {
+func (s *site) htaccessIn(root *os.Root, dir string, post bool) (*htaccess, error) {
 	name := filepath.Join(dir, htaccessName)
 	st, err := root.Stat(name)
 	if errors.Is(err, os.ErrNotExist) {
@@ -777,7 +780,11 @@ func (s *site) htaccessIn(root *os.Root, dir string) (*htaccess, error) {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	c, ok := s.cache[dir]
+	key := dir
+	if post {
+		key += "\x00POST"
+	}
+	c, ok := s.cache[key]
 	if !ok || !c.changed.Equal(st.ModTime()) || c.size != st.Size() {
 		f, err := root.Open(name)
 		if err != nil {
@@ -789,9 +796,9 @@ func (s *site) htaccessIn(root *os.Root, dir string) (*htaccess, error) {
 			return fail(err)
 		}
 		c = cached{changed: st.ModTime(), size: st.Size()}
-		c.h, c.err = parseHtaccess(string(b))
-		s.cache[dir] = c
-		if c.err == nil {
+		c.h, c.err = parseHtaccess(string(b), post)
+		s.cache[key] = c
+		if c.err == nil && !post {
 			for _, n := range c.h.notes {
 				s.log.add(fmt.Sprintf(":%d note: %s: %s", s.port, quote(filepath.Join(s.dir, name)), n))
 			}
@@ -823,16 +830,15 @@ func (c *settings) forFile(name string) *section {
 }
 
 // settingsFor reads the .htaccess files from the top folder down to the one of p.
-func (s *site) settingsFor(root *os.Root, p string) (*settings, error) {
+func (s *site) settingsFor(root *os.Root, p string, post bool) (*settings, error) {
 	c := &settings{}
-	c.index = []string{"index.html"}
 	parts := strings.Split(strings.Trim(path.Dir(p+"x"), "/"), "/")
 	if parts[0] == "" {
 		parts = nil
 	}
 	dir := "."
 	for i := 0; ; i++ {
-		h, err := s.htaccessIn(root, dir)
+		h, err := s.htaccessIn(root, dir, post)
 		if err != nil {
 			return c, err
 		}

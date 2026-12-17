@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 	"unicode/utf8"
@@ -23,6 +24,7 @@ type Site struct {
 	Dir     string `json:"dir"`
 	Port    int    `json:"port"`
 	Stopped bool   `json:"stopped,omitempty"`
+	Scripts bool   `json:"scripts,omitempty"` // runs JavaScript pages
 }
 
 // URL is the address of the site on this computer.
@@ -39,6 +41,7 @@ type entry struct {
 	Site
 	srv *http.Server // nil unless running
 	err error        // why it could not start
+	run atomic.Bool  // Scripts, for the running server
 }
 
 // Host runs the sites and keeps their list in a file.
@@ -48,6 +51,7 @@ type Host struct {
 
 	mu    sync.Mutex
 	sites []*entry
+	data  map[string]*siteData // by folder
 }
 
 type file struct {
@@ -62,7 +66,7 @@ func DefaultPath() (string, error) {
 // Open reads the list and starts every site that was not stopped. A site that
 // cannot start stays in the list with its reason.
 func Open(path string) (*Host, error) {
-	h := &Host{path: path}
+	h := &Host{path: path, data: map[string]*siteData{}}
 	b, err := os.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
 		return h, nil
@@ -76,7 +80,7 @@ func Open(path string) (*Host, error) {
 	for _, s := range f.Sites {
 		e := &entry{Site: s}
 		if !s.Stopped {
-			e.start(&h.Log)
+			h.start(e)
 		}
 		h.sites = append(h.sites, e)
 	}
@@ -113,6 +117,8 @@ func (h *Host) Sites() []Status {
 			s.State = "Running"
 			if _, err := os.Stat(e.Dir); err != nil {
 				s.State = "Running, but the folder is missing"
+			} else if e.Scripts {
+				s.State = "Running, with scripts"
 			}
 		} else if e.err != nil {
 			s.State = "Not running: " + e.err.Error()
@@ -151,7 +157,7 @@ func (h *Host) Add(dir string, port int) error {
 		return fmt.Errorf("Port %d already serves %s.", port, h.sites[i].Dir)
 	}
 	e := &entry{Site: Site{Dir: filepath.Clean(dir), Port: port}}
-	if err := e.start(&h.Log); err != nil {
+	if err := h.start(e); err != nil {
 		return fmt.Errorf("Port %d: %w.", port, err)
 	}
 	h.sites = append(h.sites, e)
@@ -189,11 +195,24 @@ func (h *Host) SetRunning(port int, on bool) error {
 	e.Stopped = !on
 	var err error
 	if on {
-		if err = e.start(&h.Log); err != nil {
+		if err = h.start(e); err != nil {
 			err = fmt.Errorf("Port %d: %w.", port, err)
 		}
 	}
 	return errors.Join(err, h.save())
+}
+
+// SetScripts lets the JavaScript pages of a site run, or stops them.
+func (h *Host) SetScripts(port int, on bool) error {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	i := h.find(port)
+	if i < 0 {
+		return nil
+	}
+	h.sites[i].Scripts = on
+	h.sites[i].run.Store(on)
+	return h.save()
 }
 
 // NextPort suggests a port that is free.
@@ -215,15 +234,16 @@ func (h *Host) NextPort() int {
 // address is on the loopback interface only: the public way in is hi-proxy.
 func address(port int) string { return net.JoinHostPort("127.0.0.1", strconv.Itoa(port)) }
 
-func (e *entry) start(requests *Log) error {
+func (h *Host) start(e *entry) error {
 	ln, err := net.Listen("tcp", address(e.Port))
 	if err != nil {
 		e.err = explain(err)
 		return e.err
 	}
 	e.err = nil
+	e.run.Store(e.Scripts)
 	e.srv = &http.Server{
-		Handler:           Handler(e.Dir, e.Port, requests),
+		Handler:           newSite(e.Dir, e.Port, &h.Log, &e.run, h.dataFor(e.Dir)),
 		ReadHeaderTimeout: 10 * time.Second,
 		IdleTimeout:       2 * time.Minute,
 	}

@@ -7,7 +7,7 @@ and served from ports on people's own computers.
 | --- | --- | --- |
 | Central server | `hi/cmd/hi-server` | Routes every domain; hosts `search.hi`, `whois.hi`, `forum.hi` and `accounts.hi` (port 8477) |
 | Proxy app | `hi/cmd/hi-proxy` | Links to an account, claims domains, forwards each to a local port |
-| Static host | `hi/cmd/hi-host` | A window that serves folders as websites, each on its own port (GTK 4 on Linux, Win32 on Windows) |
+| Static host | `hi/cmd/hi-host` | A window that serves folders as websites, each on its own port, with `.htaccess` and server-side JavaScript pages (GTK 4 on Linux, Win32 on Windows) |
 | Browser | `browser/` | Hi Browser, a rebranded Pale Moon fork that understands `hi://` |
 | Phone browsers | `mobile/` | Hi Browser for Android 7+ (WebView) and iOS 17+ (WKWebView) |
 
@@ -27,6 +27,15 @@ The central server holds the list of endings; the administrator edits it at
 `hi://accounts.hi/admin`. Proxy apps and browsers fetch it from `/_hi/tlds` and
 remember it, so a new ending needs no new build. Endings of the public internet
 (`hi/internal/proto/iana-tlds.txt`) are refused by the server and by every browser.
+
+### Logging in to other sites
+
+Any site on the network can let people log in with their hi account. There is nothing
+to register: a site is known by its domain, and the central server only sends the
+answer to that domain. JavaScript pages of hi-host just call `hi.login()`; `packaging/demo`
+shows it. Other programs follow the three steps in `hi/internal/server/signin.go`, a
+small part of OAuth 2 with PKCE. They must trust `hi/internal/proto/ca.pem` for the
+last one, `POST https://SERVER:8477/_hi/signin`.
 
 ### Search
 

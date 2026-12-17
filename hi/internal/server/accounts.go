@@ -202,6 +202,7 @@ func (s *Server) accountRoutes() http.Handler {
 		redirect(w, "hi://"+site+"/linked?code="+code+"&state="+url.QueryEscape(r.FormValue("state")))
 		return nil
 	})))
+	s.signInRoutes(m)
 	s.homepageRoutes(m)
 	s.adminRoutes(m)
 	return m

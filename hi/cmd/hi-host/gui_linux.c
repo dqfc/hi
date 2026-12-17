@@ -33,6 +33,10 @@ static gboolean on_switch(GtkSwitch *s, gboolean on, gpointer p) {
 	return TRUE; // refresh shows the result
 }
 
+static void on_scripts(GtkCheckButton *b, gpointer p) {
+	done(hostSetScripts(GPOINTER_TO_INT(p), gtk_check_button_get_active(b)));
+}
+
 static GtkWidget *text(const char *s, const char *class) {
 	GtkWidget *l = gtk_label_new(s);
 	gtk_label_set_xalign(GTK_LABEL(l), 0);
@@ -50,7 +54,7 @@ static GtkWidget *box(GtkOrientation o, int spacing, int margin) {
 	return b;
 }
 
-void ui_row(const char *dir, const char *url, const char *state, int number, int on) {
+void ui_row(const char *dir, const char *url, const char *state, int number, int on, int scripts) {
 	GtkWidget *row = box(GTK_ORIENTATION_HORIZONTAL, 12, 8);
 	GtkWidget *left = gtk_box_new(GTK_ORIENTATION_VERTICAL, 2);
 	GtkWidget *name = text(dir, NULL), *status = text(state, "dim-label");
@@ -75,6 +79,12 @@ void ui_row(const char *dir, const char *url, const char *state, int number, int
 
 	gtk_box_append(GTK_BOX(row), left);
 	gtk_box_append(GTK_BOX(row), link);
+	GtkWidget *js = gtk_check_button_new_with_label("Scripts");
+	gtk_check_button_set_active(GTK_CHECK_BUTTON(js), scripts);
+	gtk_widget_set_valign(js, GTK_ALIGN_CENTER);
+	gtk_widget_set_tooltip_text(js, "Run the JavaScript pages (.jshtml) of this folder on this computer. Only for pages you trust.");
+	g_signal_connect(js, "toggled", G_CALLBACK(on_scripts), GINT_TO_POINTER(number));
+	gtk_box_append(GTK_BOX(row), js);
 	gtk_box_append(GTK_BOX(row), sw);
 	gtk_box_append(GTK_BOX(row), rm);
 	gtk_list_box_row_set_child(GTK_LIST_BOX_ROW(item), row);

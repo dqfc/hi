@@ -47,9 +47,12 @@ sed 's/$/\r/' packaging/hi-proxy.txt > "$w/README.txt"
 h=$W/hi-host-$V; mkdir -p "$h"
 (cd hi && CGO_ENABLED=1 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags "-s -w" -o "$h/hi-host" ./cmd/hi-host)
 cp packaging/hi-host.txt "$h/README.txt"
+cp -r packaging/demo "$h/demo"
 tar -C "$W" --owner=0 --group=0 -czf dist/hi-host-$V-linux-amd64.tar.gz "hi-host-$V"
 d=$W/host-deb; mkdir -p "$d/DEBIAN"
 install -D -m 755 "$h/hi-host" "$d/usr/bin/hi-host"
+mkdir -p "$d/usr/share/hi-host"
+cp -r packaging/demo "$d/usr/share/hi-host/demo"
 # Named after the application ID, so that desktops match the window to it.
 install -D -m 644 packaging/hi-host.desktop "$d/usr/share/applications/network.hi.host.desktop"
 install -D -m 644 packaging/hi-host.txt "$d/usr/share/doc/hi-host/README.txt"
@@ -72,6 +75,7 @@ dpkg-deb --root-owner-group -Zxz --build "$d" dist/hi-host_${V}_amd64.deb >/dev/
 wh=$W/win-host/hi-host; mkdir -p "$wh"
 build windows hi-host "$wh/hi-host.exe" "-H windowsgui"
 sed 's/$/\r/' packaging/hi-host.txt > "$wh/README.txt"
+cp -r packaging/demo "$wh/demo"
 
 # The hi:// add-on, for an unmodified Pale Moon
 x=$W/xpi; mkdir -p "$x/components"

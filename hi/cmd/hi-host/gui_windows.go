@@ -74,16 +74,16 @@ const (
 
 	esAutoHScroll = 0x80
 
-	lvmDeleteAll, lvmGetNext, lvmSetColWidth           = 0x1009, 0x100C, 0x101E
-	lvmSetItemState, lvmSetExStyle                     = 0x102B, 0x1036
-	lvmInsertItem, lvmInsertCol, lvmSetText            = 0x104D, 0x1061, 0x1074
-	lvnItemChanged, nmDblClk                           = -101, -3
-	lvisFocusedSelected                                = 3
-	swShow, swRestore                                  = 5, 9
-	mbIconError, mbIconWarning                         = 0x10, 0x30
-	bifReturnOnlyFSDirs, bifNewDialogStyle             = 1, 0x40
-	errorAlreadyExists                                 = windows.ERROR_ALREADY_EXISTS
-	idAdd, idBrowse, idOpen, idToggle, idRemove, idLog = 1, 101, 102, 103, 104, 107
+	lvmDeleteAll, lvmGetNext, lvmSetColWidth                      = 0x1009, 0x100C, 0x101E
+	lvmSetItemState, lvmSetExStyle                                = 0x102B, 0x1036
+	lvmInsertItem, lvmInsertCol, lvmSetText                       = 0x104D, 0x1061, 0x1074
+	lvnItemChanged, nmDblClk                                      = -101, -3
+	lvisFocusedSelected                                           = 3
+	swShow, swRestore                                             = 5, 9
+	mbIconError, mbIconWarning                                    = 0x10, 0x30
+	bifReturnOnlyFSDirs, bifNewDialogStyle                        = 1, 0x40
+	errorAlreadyExists                                            = windows.ERROR_ALREADY_EXISTS
+	idAdd, idBrowse, idOpen, idToggle, idRemove, idLog, idScripts = 1, 101, 102, 103, 104, 107, 108
 )
 
 type rect struct{ left, top, right, bottom int32 }
@@ -172,13 +172,13 @@ type browseInfo struct {
 type minMaxInfo struct{ reserved, maxSize, maxPos, minTrack, maxTrack struct{ x, y int32 } }
 
 var (
-	host                                         *hosting.Host
-	shown                                        []hosting.Status // the rows of the list
-	win, list, folder, port                      uintptr
-	openB, toggleB, removeB, addB, browseB, logB uintptr
-	folderL, portL, hintL                        uintptr
-	inst, font                                   uintptr
-	dpi                                          = 96
+	host                                                   *hosting.Host
+	shown                                                  []hosting.Status // the rows of the list
+	win, list, folder, port                                uintptr
+	openB, toggleB, removeB, addB, browseB, logB, scriptsB uintptr
+	folderL, portL, hintL                                  uintptr
+	inst, font                                             uintptr
+	dpi                                                    = 96
 )
 
 func str(s string) *uint16 {
@@ -255,6 +255,7 @@ func gui(open func() (*hosting.Host, error)) {
 	openB = control("BUTTON", "&Open in browser", 0, wsTabStop, idOpen)
 	toggleB = control("BUTTON", "&Stop", 0, wsTabStop, idToggle)
 	removeB = control("BUTTON", "&Remove", 0, wsTabStop, idRemove)
+	scriptsB = control("BUTTON", "Allow s&cripts", 0, wsTabStop, idScripts)
 	logB = control("BUTTON", "Show &log", 0, wsTabStop, idLog)
 	folderL = control("STATIC", "&Folder", 0, 0, 0)
 	folder = control("EDIT", "", wsExClientEdge, wsTabStop|esAutoHScroll, 105)
@@ -332,7 +333,7 @@ func layout() {
 	for _, b := range []struct {
 		h uintptr
 		w int
-	}{{openB, px(120)}, {toggleB, px(80)}, {removeB, px(80)}} {
+	}{{openB, px(120)}, {toggleB, px(80)}, {removeB, px(80)}, {scriptsB, px(100)}} {
 		move(b.h, x, buttonY, b.w, bh)
 		x += b.w + g
 	}
@@ -401,6 +402,12 @@ func buttons() {
 	enable(openB, running)
 	enable(toggleB, i >= 0)
 	enable(removeB, i >= 0)
+	enable(scriptsB, i >= 0)
+	scripts := "Allow s&cripts"
+	if i >= 0 && shown[i].Scripts {
+		scripts = "Stop s&cripts"
+	}
+	setWindowText.Call(scriptsB, ptr(str(scripts)))
 	text := "&Start"
 	if running {
 		text = "&Stop"
@@ -455,6 +462,10 @@ func command(id int) {
 	case idToggle:
 		if i >= 0 {
 			err = host.SetRunning(shown[i].Port, !shown[i].Running)
+		}
+	case idScripts:
+		if i >= 0 {
+			err = host.SetScripts(shown[i].Port, !shown[i].Scripts)
 		}
 	case idRemove:
 		if i >= 0 {
