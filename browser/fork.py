@@ -24,6 +24,8 @@ PM = os.path.join(SRC, "palemoon")
 BRAND = os.path.join(PM, "branding", "hi")
 NAME = "Hi Browser"
 EXE = "hi-browser"
+with open(os.path.join(HERE, "..", "VERSION")) as _f:
+    VERSION = _f.read().strip()
 TEAL, CREAM = (23, 59, 69), (244, 242, 236)
 
 
@@ -168,8 +170,28 @@ def platform():
           '    return !scheme.EqualsLiteral("http") &&\n           !scheme.EqualsLiteral("hi") &&\n'))
 
 
+def version():
+    """Name packages and the About box after our own version. The internal version
+    stays Pale Moon's, because add-ons and the update check depend on it."""
+    edit(os.path.join(SRC, "platform", "toolkit", "mozapps", "installer", "package-name.mk"),
+         (r"^MOZ_PKG_VERSION = (?!\$\(BUILDID\)).*", "MOZ_PKG_VERSION = " + VERSION))
+    path = os.path.join(PM, "base", "content", "aboutDialog.xul")
+    with open(path, newline="") as f:
+        s = f.read()
+    s, n = re.subn(r">Version: .*?[( ](32|64)-bit\)<",
+                   r">Version: %s (based on Pale Moon __MOZ_APP_VERSION__, \1-bit)<" % VERSION, s)
+    if n != 2:
+        sys.exit("aboutDialog.xul: version labels not found")
+    with open(path, "w", newline="") as f:
+        f.write(s)
+
+
 def search():
-    """Offer search.hi in the search box."""
+    """Make search.hi the default engine of the search box and the address bar."""
+    region = os.path.join(PM, "locales", "en-US", "chrome", "browser-region", "region.properties")
+    edit(region, (r"^browser\.search\.defaultenginename=.*", "browser.search.defaultenginename=search.hi"),
+         *[(r"^browser\.search\.order\.%d=.*" % i, "browser.search.order.%d=%s" % (i, n)) for i, n in
+           enumerate(("search.hi", "DuckDuckGo", "Mojeek", "Yahoo", "Bing"), 1)])
     plugins = os.path.join(PM, "locales", "en-US", "searchplugins")
     buf = io.BytesIO()
     icon(16).save(buf, "PNG")
@@ -224,6 +246,7 @@ def windows():
 
 branding()
 identity()
+version()
 search()
 windows()
 platform()

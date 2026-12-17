@@ -20,7 +20,7 @@ jobs:
       - name: Build
         run: |
           gradle --no-daemon assembleRelease assembleDebug assembleDebugAndroidTest
-          mkdir -p out && cp app/build/outputs/apk/release/app-release.apk out/hi-browser-1.1.0-android.apk
+          mkdir -p out && cp app/build/outputs/apk/release/app-release.apk "out/hi-browser-$(cat ../../VERSION)-android.apk"
       - uses: actions/upload-artifact@v4
         with: {name: hi-browser-android, path: mobile/android/out/*.apk, if-no-files-found: error}
       - name: Prepare for the emulator

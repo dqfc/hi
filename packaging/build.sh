@@ -2,7 +2,7 @@
 # Build the server, proxy app and add-on packages into dist/.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-V=1.1.0
+V=$(cat VERSION)
 W=$(mktemp -d)
 trap 'rm -rf "$W"' EXIT
 mkdir -p dist
@@ -48,7 +48,7 @@ ca=$(grep -v -- ----- hi/internal/proto/ca.pem | tr -d '\n')
 real=$(grep -v "^#" hi/internal/proto/iana-tlds.txt | tr "\n" " " | sed "s/ $//")
 sed "s|@CA_BASE64@|$ca|; s|@REAL_TLDS@|$real|" browser/hi-protocol/hiProtocol.js > "$x/components/hiProtocol.js"
 sed 's|^\(component .*\) hiProtocol.js|\1 components/hiProtocol.js|' browser/hi-protocol/hiProtocol.manifest > "$x/chrome.manifest"
-cp browser/hi-protocol/install.rdf "$x/"
+sed "s|@VERSION@|$V|" browser/hi-protocol/install.rdf > "$x/install.rdf"
 python3 - "$W/win" dist/hi-proxy-$V-windows-amd64.zip "$x" dist/hi-protocol-$V.xpi <<'P'
 import os, sys, zipfile
 for src, out in zip(sys.argv[1::2], sys.argv[2::2]):

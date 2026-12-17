@@ -57,6 +57,8 @@ administrator.** Users, moderators and domains are managed at
 
 ## Building
 
+The version number of everything is in the file `VERSION`.
+
     (cd hi && go run ./cmd/hi-keygen)   # once
     packaging/build.sh                  # server, proxy app, add-on -> dist/
 

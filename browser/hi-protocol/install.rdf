@@ -4,7 +4,7 @@
     <em:id>hi-protocol@hi.network</em:id>
     <em:type>2</em:type>
     <em:name>hi protocol</em:name>
-    <em:version>1.1.0</em:version>
+    <em:version>@VERSION@</em:version>
     <em:description>Opens hi:// addresses.</em:description>
     <em:targetApplication><Description>
       <em:id>{8de7fcbb-c55c-4fbe-bfc5-fc555c87dbc4}</em:id>

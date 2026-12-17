@@ -1,10 +1,11 @@
 #!/bin/bash
 # Put a finished Linux build of Hi Browser into a Debian package in dist/.
-#   packaging/browser-deb.sh dist/hi-browser-35.1.0.linux-x86_64.tar.xz
+#   packaging/browser-deb.sh dist/hi-browser-1.1.1.linux-x86_64.tar.xz
 set -euo pipefail
 tar=$(realpath "$1")
 cd "$(dirname "$0")/.."
-V=1.1.0
+V=$(cat VERSION)
+mkdir -p dist
 W=$(mktemp -d)
 trap 'rm -rf "$W"' EXIT
 d=$W/deb

@@ -17,13 +17,13 @@ jobs:
       - name: Make the Xcode project
         run: |
           command -v xcodegen || brew install xcodegen
-          xcodegen
+          HI_VERSION=$(cat ../../VERSION) xcodegen
       - name: Build for iPhone and iPad
         run: |
           xcodebuild -project HiBrowser.xcodeproj -scheme HiBrowser -configuration Release -destination 'generic/platform=iOS' \
             -derivedDataPath build CODE_SIGNING_ALLOWED=NO -quiet build
           mkdir -p out/Payload && cp -R build/Build/Products/Release-iphoneos/HiBrowser.app out/Payload/
-          cd out && zip -qry hi-browser-1.1.0-ios-unsigned.ipa Payload
+          cd out && zip -qry "hi-browser-$(cat ../../../VERSION)-ios-unsigned.ipa" Payload
       - uses: actions/upload-artifact@v4
         with: {name: hi-browser-ios, path: mobile/ios/out/*.ipa, if-no-files-found: error}
       - name: Open hi sites in a simulator

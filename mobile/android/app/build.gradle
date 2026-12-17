@@ -2,6 +2,7 @@ plugins { id "com.android.application" }
 
 // The authority certificate and the list of real internet endings are shared
 // with the other programs.
+def version_ = file("../../../VERSION").text.trim()
 def shared = layout.buildDirectory.dir("shared-assets")
 def copyShared = tasks.register("copyShared", Copy) {
     from("../../../hi/internal/proto") { include "ca.pem", "iana-tlds.txt" }
@@ -15,8 +16,8 @@ android {
         applicationId "network.hi.browser"
         minSdk 24
         targetSdk 34
-        versionCode 1
-        versionName "1.1.0"
+        versionCode version_.split("\\.").inject(0) { n, x -> n * 100 + x.toInteger() } // 1.2.3 -> 10203
+        versionName version_
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
     }
     compileOptions {
