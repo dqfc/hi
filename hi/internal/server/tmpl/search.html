@@ -48,6 +48,15 @@ pre{white-space:pre-wrap}
 <input type="submit" value="Hi Search"> <input type="submit" name="lucky" value="I'm Feeling Lucky"></form>
 <br><br><p>Searching <b>{{.D.Pages}}</b> pages on <b>{{.D.Sites}}</b> sites</p><br></center>{{template "searchend" .}}{{end}}
 
+{{define "searchindex"}}{{template "searchtop" .}}
+<table class="bar" cellspacing="0" cellpadding="4" border="0"><tr><td><a class="small" href="/">{{template "logo"}}</a></td><td><form method="get" action="/search"><input type="text" name="q" size="45" maxlength="200" value=""> <input type="submit" value="Search"></form></td></tr></table>
+<table width="100%" cellspacing="0" cellpadding="3" border="0" style="border-top:1px solid #3366cc"><tr><td bgcolor="#e5ecf9"><b>All pages from A to Z</b></td><td bgcolor="#e5ecf9" align="right"><b>{{.D.Total}}</b> {{if eq .D.Total 1}}page{{else}}pages{{end}}&nbsp;</td></tr></table>
+<p>{{range .D.Letters}}<a href="/search?q=&amp;page={{.Page}}#{{if eq .Name "#"}}other{{else}}{{.Name}}{{end}}"><b>{{.Name}}</b></a> &nbsp;{{end}}</p>
+{{range .D.List}}{{if .First}}<h3 style="margin:14px 0 4px;color:#3366cc"><a name="{{if eq .Letter "#"}}other{{else}}{{.Letter}}{{end}}"></a>{{.Letter}}</h3>{{end}}
+<div style="margin:3px 0"><a href="hi://{{.Host}}{{.Path}}">{{.Title}}</a> - <span class="u">{{.Host}}{{if ne .Path "/"}}{{.Path}}{{end}}</span>{{if eq .State "offline"}} <span class="off">offline</span>{{else if ne .State "online"}} <span class="na">not answering</span>{{end}}</div>
+{{else}}<p>Nothing has been indexed yet.</p>{{end}}
+{{if or .D.Prev .D.Next}}<center><p>{{if .D.Prev}}<a href="/search?q=&amp;page={{.D.Prev}}"><b>Previous</b></a> &nbsp; {{end}}{{if .D.Next}}<a href="/search?q=&amp;page={{.D.Next}}"><b>Next</b></a>{{end}}</p></center>{{end}}{{template "searchend" .}}{{end}}
+
 {{define "results"}}{{template "searchtop" .}}{{$q := .D.Q}}
 <table class="bar" cellspacing="0" cellpadding="4" border="0"><tr><td><a class="small" href="/">{{template "logo"}}</a></td><td><form method="get" action="/search"><input type="text" name="q" size="45" maxlength="200" value="{{$q}}"> <input type="submit" value="Search"></form></td></tr></table>
 <table width="100%" cellspacing="0" cellpadding="3" border="0" style="border-top:1px solid #3366cc"><tr><td bgcolor="#e5ecf9"><b>Websites</b></td><td bgcolor="#e5ecf9" align="right">{{if .D.Total}}Results <b>{{.D.From}}</b> - <b>{{.D.To}}</b> of <b>{{.D.Total}}</b> for <b>{{$q}}</b>. (<b>{{.D.Time}}</b> seconds){{end}}&nbsp;</td></tr></table><br>

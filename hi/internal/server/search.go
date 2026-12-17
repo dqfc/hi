@@ -2,6 +2,7 @@ package server
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"database/sql"
 	"errors"
@@ -9,8 +10,10 @@ import (
 	"html/template"
 	"io"
 	"log"
+	"math/rand/v2"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -590,11 +593,15 @@ func ftsQuery(q string) (match, site string) {
 	return strings.Join(out, " "), site
 }
 
-const resultsPerPage = 10
+const (
+	resultsPerPage = 10
+	indexPerPage   = 50
+)
 
+// search finds pages; without a query it returns the whole index from A to Z.
 func (s *Server) search(q string) ([]Result, error) {
 	match, only := ftsQuery(q)
-	if match == "" && only == "" {
+	if match == "" && only == "" && q != "" {
 		return nil, nil
 	}
 	active, pages, err := s.active()
@@ -606,7 +613,9 @@ func (s *Server) search(q string) ([]Result, error) {
 		return nil, err
 	}
 	var rows *sql.Rows
-	if match == "" {
+	if q == "" {
+		rows, err = s.ix.db.Query(`SELECT host,path,title,'' FROM docs`)
+	} else if match == "" {
 		rows, err = s.ix.db.Query(`SELECT host,path,title,substr(body,1,170) FROM docs WHERE host=? ORDER BY id LIMIT 200`, only)
 	} else {
 		// A match in the address counts most, then the title, then the text; front
@@ -634,7 +643,7 @@ func (s *Server) search(q string) ([]Result, error) {
 			continue // suspended, released or handed over since the last visit
 		}
 		count[r.Host]++
-		if only == "" && count[r.Host] > 2 {
+		if q != "" && only == "" && count[r.Host] > 2 {
 			out[last[r.Host]].More = true
 			continue
 		}
@@ -654,7 +663,67 @@ func (s *Server) search(q string) ([]Result, error) {
 		last[r.Host] = len(out)
 		out = append(out, r)
 	}
+	if q == "" {
+		slices.SortFunc(out, func(a, b Result) int {
+			return cmp.Or(cmp.Compare(a.Letter(), b.Letter()), cmp.Compare(strings.ToLower(a.Title), strings.ToLower(b.Title)),
+				cmp.Compare(a.Host, b.Host), cmp.Compare(a.Path, b.Path))
+		})
+	}
 	return out, rows.Err()
+}
+
+// Letter is the heading under which the page stands in the index: # for titles
+// that start with something else, which come first.
+func (r Result) Letter() string {
+	c, _ := utf8.DecodeRuneInString(r.Title)
+	if !unicode.IsLetter(c) {
+		return "#"
+	}
+	return string(unicode.ToUpper(c))
+}
+
+// indexPage shows every page in the index in alphabetical order.
+func (s *Server) indexPage(w http.ResponseWriter, r *http.Request) error {
+	all, err := s.search("")
+	if err != nil {
+		return err
+	}
+	cur, prev, after := pager(r, int64(len(all)), indexPerPage)
+	type letter struct {
+		Name string
+		Page int
+	}
+	var letters []letter
+	for i, x := range all {
+		if l := x.Letter(); len(letters) == 0 || letters[len(letters)-1].Name != l {
+			letters = append(letters, letter{l, i/indexPerPage + 1})
+		}
+	}
+	type entry struct {
+		Result
+		First bool // of its letter, or of the page
+	}
+	var list []entry
+	for i := (int(cur) - 1) * indexPerPage; i < min(int(cur)*indexPerPage, len(all)); i++ {
+		list = append(list, entry{all[i], len(list) == 0 || all[i].Letter() != all[i-1].Letter()})
+	}
+	s.render(w, r, 200, "searchindex", page{Title: "All pages", D: map[string]any{"List": list, "Letters": letters,
+		"Total": len(all), "Prev": prev, "Next": after}})
+	return nil
+}
+
+// randomPage picks any page that can be opened right now.
+func (s *Server) randomPage() (string, error) {
+	all, err := s.search("")
+	if err != nil {
+		return "", err
+	}
+	all = slices.DeleteFunc(all, func(r Result) bool { return r.State != "online" || r.Host == "search.hi" })
+	if len(all) == 0 {
+		return "hi://forum.hi/", nil
+	}
+	r := all[rand.IntN(len(all))]
+	return "hi://" + r.Host + r.Path, nil
 }
 
 func (s *Server) searchRoutes() http.Handler {
@@ -673,12 +742,20 @@ func (s *Server) searchRoutes() http.Handler {
 	})
 	m.HandleFunc("GET /search", s.get(func(w http.ResponseWriter, r *http.Request) error {
 		q := clip(strings.ToValidUTF8(r.FormValue("q"), ""), 200)
-		if q == "" {
-			redirect(w, "/")
-			return nil
-		}
 		if !s.lim.allow("search "+ip(r), 60, time.Minute) {
 			return errSlow
+		}
+		if q == "" {
+			if r.FormValue("lucky") == "" {
+				return s.indexPage(w, r)
+			}
+			to, err := s.randomPage()
+			if err != nil {
+				return err
+			}
+			w.Header().Set("Cache-Control", "no-store") // another one next time
+			redirect(w, to)
+			return nil
 		}
 		start := time.Now()
 		all, err := s.search(q)
