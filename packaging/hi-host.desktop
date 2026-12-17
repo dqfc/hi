@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=hi host
+Comment=Serve folders on this computer as websites
+Exec=hi-host
+Icon=network-server
+Categories=Network;

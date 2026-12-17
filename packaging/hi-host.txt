@@ -1,0 +1,20 @@
+hi host
+=======
+
+Serves folders on this computer as websites, each on its own port.
+
+Windows: double-click hi-host.exe (Windows 10 or newer).
+Linux:   run ./hi-host (or "hi host" from the menu if you installed the .deb).
+         It needs GTK 4, as in Ubuntu 22.04, Debian 12 or newer.
+
+1. Choose a folder and a port, and press Add. Add as many as you like.
+2. To put a site on the hi network, add the same port in hi proxy with a domain
+   such as hello.hi. Leave both programs running.
+
+Sites are online while the window is open, and start again the next time you open
+it. Other computers cannot reach the ports directly, only through hi proxy.
+
+A folder's index.html is its first page. A folder without one shows a list of its
+files, so only choose folders that everyone may see. Names that start with a dot,
+such as .git and .env, are never served, nor are links that lead out of the folder.
+Hosting is for plain files only: programs such as PHP do not run.

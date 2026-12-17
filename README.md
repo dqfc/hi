@@ -7,6 +7,7 @@ and served from ports on people's own computers.
 | --- | --- | --- |
 | Central server | `hi/cmd/hi-server` | Routes every domain; hosts `search.hi`, `whois.hi`, `forum.hi` and `accounts.hi` (port 8477) |
 | Proxy app | `hi/cmd/hi-proxy` | Links to an account, claims domains, forwards each to a local port |
+| Static host | `hi/cmd/hi-host` | A window that serves folders as websites, each on its own port (GTK 4 on Linux, Win32 on Windows) |
 | Browser | `browser/` | Hi Browser, a rebranded Pale Moon fork that understands `hi://` |
 | Phone browsers | `mobile/` | Hi Browser for Android 7+ (WebView) and iOS 17+ (WKWebView) |
 
@@ -69,7 +70,9 @@ use is limited by `-max-images` (2000 MB) and `-max-videos` (4000 MB).
 The version number of everything is in the file `VERSION`.
 
     (cd hi && go run ./cmd/hi-keygen)   # once
-    packaging/build.sh                  # server, proxy app, add-on -> dist/
+    packaging/build.sh                  # server, proxy app, static host, add-on -> dist/
+
+`build.sh` needs gcc and `libgtk-4-dev` for the Linux static host.
 
 The browser is built by the workflows in the Actions tab, or locally with
 `browser/build-linux.sh` and `browser/build-windows.sh`; see the top of
