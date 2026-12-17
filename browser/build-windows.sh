@@ -23,4 +23,5 @@ ucrt=$(ls -d "/c/Program Files (x86)/Windows Kits/10/Redist"/10.*/ucrt/DLLs/x64 
 cd src
 ./mach build
 ./mach package
-./mach installer
+# The 7z from the step above is usable even if the installer cannot be made.
+./mach installer || echo "WARNING: the installer could not be built" >&2

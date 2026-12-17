@@ -164,8 +164,41 @@ def platform():
           '    return !scheme.EqualsLiteral("http") &&\n           !scheme.EqualsLiteral("hi") &&\n'))
 
 
+def windows():
+    """Rename the Windows program, installer and registry entries, so that it
+    can be installed next to Pale Moon without touching its settings."""
+    app = os.path.join(PM, "app")
+    old, new = os.path.join(app, "palemoon.exe.manifest"), os.path.join(app, EXE + ".exe.manifest")
+    if os.path.exists(old):
+        os.replace(old, new)
+    nsis = os.path.join(PM, "installer", "windows", "nsis")
+    files = [os.path.join(nsis, f) for f in os.listdir(nsis)]
+    files += [os.path.join(PM, "installer", "windows", "app.tag"), new, os.path.join(app, "splash.rc"),
+              os.path.join(PM, "components", "shell", "nsWindowsShellService.cpp")]
+    for path in files:
+        with open(path, "rb") as f:  # some are not UTF-8
+            before = f.read()
+        text = before
+        for a, b in ((b"palemoon.exe", EXE.encode() + b".exe"), (b"PaleMoon", b"HiBrowser"),
+                     (b"Pale Moon", NAME.encode()), (b"Moonchild Productions", b"hi network")):
+            text = text.replace(a, b)
+        if text != before:
+            with open(path, "wb") as f:
+                f.write(text)
+    # Keep the copyright line, which credits the original authors.
+    path = os.path.join(app, "module.ver")
+    with open(path, "rb") as f:
+        text = f.read()
+    for key, value in (("COMPANYNAME", "hi network"), ("TRADEMARKS", ""), ("DESCRIPTION", NAME),
+                       ("PRODUCTNAME", NAME), ("NAME", NAME)):
+        text = re.sub(rb"(?m)^(WIN32_MODULE_" + key.encode() + rb"=)[^\r\n]*", lambda m: m.group(1) + value.encode(), text)
+    with open(path, "wb") as f:
+        f.write(text)
+
+
 branding()
 identity()
+windows()
 platform()
 protocol()
 print("%s is now %s" % (SRC, NAME))

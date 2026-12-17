@@ -34,6 +34,7 @@ jobs:
           set PATH=C:\mozilla-build\bin;C:\mozilla-build\python3;C:\mozilla-build\7zip;C:\mozilla-build\nsis-3.01;C:\mozilla-build\msys\local\bin;C:\mozilla-build\msys\bin;C:\Windows\System32;C:\Windows;C:\Windows\System32\WindowsPowerShell\v1.0
           C:\mozilla-build\msys\bin\bash.exe -c "cd /c/h/browser && ./build-windows.sh"
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: hi-browser-windows
           path: |
