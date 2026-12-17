@@ -186,13 +186,13 @@ func (c *converter) convert(ctx context.Context, in, base string) (*videoInfo, e
 
 func (c *converter) encode(ctx context.Context, in, base string, q quality) error {
 	k := func(n int) string { return strconv.Itoa(n) + "k" }
-	args := append([]string{"-hide_banner", "-nostdin", "-v", "error", "-y", "-threads", "2"}, ffmpegInput...)
+	args := append([]string{"-hide_banner", "-nostdin", "-v", "error", "-y", "-threads", "4"}, ffmpegInput...)
 	args = append(args, "-i", "file:"+in)
 	common := []string{"-map", "0:V:0", "-map", "0:a:0?", "-map_metadata", "-1", "-map_chapters", "-1", "-sn", "-dn",
 		"-t", strconv.Itoa(int(maxVideoTime.Seconds())), "-vf", q.filter(), "-ac", "1", "-b:a", k(q.audio), "-g", strconv.Itoa(10 * q.fps), "-threads", "3"}
-	args = append(append(args, common...), "-c:v", "libx264", "-preset", "slow", "-profile:v", "main", "-level", "3.0",
+	args = append(append(args, common...), "-c:v", "libx264", "-preset", "medium", "-profile:v", "main", "-level", "3.0",
 		"-crf", "32", "-maxrate", k(q.video), "-bufsize", k(3*q.video), "-c:a", "aac", "-ar", strconv.Itoa(q.rate), "-movflags", "+faststart", "-f", "mp4", "file:"+base+".mp4")
-	args = append(append(args, common...), "-c:v", "libvpx-vp9", "-crf", "42", "-b:v", k(q.video*4/5), "-deadline", "good", "-cpu-used", "4", "-row-mt", "1",
+	args = append(append(args, common...), "-c:v", "libvpx-vp9", "-crf", "42", "-b:v", k(q.video*4/5), "-deadline", "realtime", "-cpu-used", "8", "-row-mt", "1",
 		"-c:a", "libopus", "-ar", "48000", "-f", "webm", "file:"+base+".webm")
 	_, err := run(ctx, c.ffmpeg, args...)
 	return err
