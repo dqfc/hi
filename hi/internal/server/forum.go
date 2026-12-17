@@ -196,9 +196,11 @@ func (s *Server) forumRoutes() http.Handler {
 		if err := s.st.db.QueryRow(`SELECT count(*) FROM posts WHERE author_id=? AND removed=0`, u.ID).Scan(&n); err != nil {
 			return err
 		}
-		s.render(w, r, 200, "profile", page{Title: u.Username, D: map[string]any{"U": u, "Domains": ds, "Posts": n}})
+		s.render(w, r, 200, "profile", page{Title: u.Username, D: map[string]any{"U": u, "Domains": ds, "Posts": n, "Blocked": s.st.Blocked(s.user(r), u.ID)}})
 		return nil
 	}))
+
+	s.messageRoutes(m)
 
 	// ---- writing ----
 	m.HandleFunc("POST /board/{id}", s.form(s.member(func(w http.ResponseWriter, r *http.Request, u *User) error {

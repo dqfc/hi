@@ -327,7 +327,7 @@ func (s *Server) visit(host string) []doc {
 		rules = parseRobots(string(b))
 	}
 	if host == "forum.hi" {
-		rules = robots{{"/login", false}, {"/linked", false}, {"/admin", false}}
+		rules = robots{{"/login", false}, {"/linked", false}, {"/admin", false}, {"/messages", false}}
 	}
 	front := doc{path: "/", title: host}
 	if !rules.allow("/") {

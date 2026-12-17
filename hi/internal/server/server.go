@@ -166,6 +166,7 @@ type page struct {
 	User              *User
 	Notice, Problem   string
 	Global, Forum     []Announcement
+	Unread            int64 // private messages
 	D                 any
 }
 
@@ -187,6 +188,9 @@ func (s *Server) render(w http.ResponseWriter, r *http.Request, status int, name
 		p.User = s.user(r)
 	}
 	s.announce(&p)
+	if p.Site == "forum.hi" && p.User != nil {
+		p.Unread = s.st.Unread(p.User.ID)
+	}
 	secure(w)
 	w.WriteHeader(status)
 	if err := s.tmpl.ExecuteTemplate(w, name, p); err != nil {

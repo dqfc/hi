@@ -36,7 +36,7 @@ marquee:hover span{animation-play-state:paused}
 <td align="right"><span>{{if .User}}Welcome, <font color="#ffffff">{{.User.Username}}</font>{{else}}The hi network{{end}}</span></td></tr></table></td></tr>
 <tr><td id="nav" data-nosnippet><table width="100%" cellspacing="2" cellpadding="0" border="0"><tr><td nowrap>
 <a class="btn" href="hi://search.hi/">Search</a> <a class="btn" href="hi://forum.hi/">Forum</a> <a class="btn" href="hi://whois.hi/">Whois</a> <a class="btn" href="hi://accounts.hi/">My Account</a>
-{{if .User}}{{if and (eq .Site "accounts.hi") .User.Admin}} <a class="btn" href="/admin">Admin Panel</a>{{end}}{{if and (eq .Site "forum.hi") .User.Mod}} <a class="btn" href="/admin">Forum Panel</a>{{end}}{{end}}</td>
+{{if .User}}{{if and (eq .Site "accounts.hi") .User.Admin}} <a class="btn" href="/admin">Admin Panel</a>{{end}}{{if eq .Site "forum.hi"}} <a class="btn" href="/messages">{{if .Unread}}<b>Messages ({{.Unread}} new)</b>{{else}}Messages{{end}}</a>{{end}}{{if and (eq .Site "forum.hi") .User.Mod}} <a class="btn" href="/admin">Forum Panel</a>{{end}}{{end}}</td>
 <td align="right" nowrap>{{if .CSRF}}{{if .User}}{{button .CSRF "/logout" "Log Out"}}{{else if ne .Site "whois.hi"}}<a class="btn" href="/login">Log In</a>{{end}}{{end}}</td></tr></table></td></tr>
 {{if .Global}}<tr><td bgcolor="#ffcc33" style="border-bottom:1px solid #23405c;padding:3px"><marquee scrollamount="4"><span><b>{{range $i, $a := .Global}}{{if $i}} &nbsp;&nbsp;***&nbsp;&nbsp; {{end}}{{link $a.Body}}{{end}}</b></span></marquee></td></tr>{{end}}
 {{if .Forum}}<tr><td bgcolor="#cfe6c4" style="border-bottom:1px solid #23405c;padding:3px"><marquee scrollamount="3"><span>{{range $i, $a := .Forum}}{{if $i}} &nbsp;&nbsp;***&nbsp;&nbsp; {{end}}<b>Forum news:</b> {{link $a.Body}}{{end}}</span></marquee></td></tr>{{end}}
@@ -121,7 +121,7 @@ marquee:hover span{animation-play-state:paused}
 <p><a href="/">Forum Index</a> &raquo; <a href="/board/{{.D.Thread.BoardID}}">{{.D.Thread.Board}}</a>{{if .D.Thread.Locked}} &nbsp; <b>This thread is locked.</b>{{end}}</p>
 {{if $mod}}{{template "table"}}<tr><td class="g">Moderate: {{if .D.Thread.Pinned}}{{button $c $m "Unstick" "do" "unpin"}}{{else}}{{button $c $m "Make Sticky" "do" "pin"}}{{end}} {{if .D.Thread.Locked}}{{button $c $m "Unlock" "do" "unlock"}}{{else}}{{button $c $m "Lock" "do" "lock"}}{{end}} {{button $c $m "Delete Topic" "do" "delete"}}</td></tr></table>{{end}}
 {{template "table"}}<tr><th width="140">Author</th><th>Message</th></tr>
-{{range .D.Posts}}<tr><td class="b" valign="top"><a name="p{{.ID}}"></a><a href="/user/{{.Author}}"><b>{{.Author}}</b></a><br><span class="s">{{if eq .Role "admin"}}<font color="#bb0000"><b>Administrator</b></font>{{else if eq .Role "mod"}}<font color="#007700"><b>Moderator</b></font>{{else}}Member{{end}}{{if .Banned}} (banned){{end}}<br><br>Posts: {{.Posts}}<br>Joined: {{date .Joined}}</span></td>
+{{range .D.Posts}}<tr><td class="b" valign="top"><a name="p{{.ID}}"></a><a href="/user/{{.Author}}"><b>{{.Author}}</b></a>{{if and $p.User (ne $p.User.Username .Author)}} <a class="s" href="/messages/new?to={{.Author}}">[PM]</a>{{end}}<br><span class="s">{{if eq .Role "admin"}}<font color="#bb0000"><b>Administrator</b></font>{{else if eq .Role "mod"}}<font color="#007700"><b>Moderator</b></font>{{else}}Member{{end}}{{if .Banned}} (banned){{end}}<br><br>Posts: {{.Posts}}<br>Joined: {{date .Joined}}</span></td>
 <td class="a" valign="top"><table width="100%" cellspacing="0" cellpadding="0" border="0"><tr><td><span class="s">Posted: {{date .Created}}</span></td><td align="right">{{if and $p.User (not .Removed)}}{{if or $mod (eq $p.User.Username .Author)}}{{button $c (printf "/post/%d/remove" .ID) "Remove"}}{{end}}{{end}}&nbsp;</td></tr></table><hr size="1" noshade>
 {{if .Removed}}<i>This post was removed.</i>{{else}}{{link .Body}}{{end}}<br><br></td></tr>{{end}}</table>{{template "pages" .D}}
 {{if not .User}}<p><a class="btn" href="/login">Log In</a> with your hi account to reply.</p>
@@ -130,7 +130,8 @@ marquee:hover span{animation-play-state:paused}
 {{define "profile"}}{{template "top" .}}{{template "table"}}<tr><td class="h" colspan="2">Profile of {{.D.U.Username}}</td></tr>
 <tr><td class="a" width="30%">Rank</td><td class="b">{{if eq .D.U.Role "admin"}}Administrator{{else if eq .D.U.Role "mod"}}Moderator{{else}}Member{{end}}{{if .D.U.Banned}} (banned){{end}}</td></tr>
 <tr><td class="a">Joined</td><td class="b">{{date .D.U.Created}}</td></tr><tr><td class="a">Posts</td><td class="b">{{.D.Posts}}</td></tr>
-<tr><td class="a" valign="top">Websites</td><td class="b">{{range .D.Domains}}<a href="hi://{{.Name}}/">{{.Name}}</a> ({{template "state" .}})<br>{{else}}none{{end}}</td></tr></table>{{template "end" .}}{{end}}
+<tr><td class="a" valign="top">Websites</td><td class="b">{{range .D.Domains}}<a href="hi://{{.Name}}/">{{.Name}}</a> ({{template "state" .}})<br>{{else}}none{{end}}</td></tr>
+{{if and .User (ne .User.ID .D.U.ID)}}<tr><td class="a">Private messages</td><td class="b"><a class="btn" href="/messages/new?to={{.D.U.Username}}">Send Message</a> {{if .D.Blocked}}{{button .CSRF "/messages/block" "Unblock" "user" .D.U.Username "do" "unblock"}} <span class="s">You have blocked this person from messaging you.</span>{{else}}{{button .CSRF "/messages/block" "Block" "user" .D.U.Username "do" "block"}}{{end}}</td></tr>{{end}}</table>{{template "end" .}}{{end}}
 
 {{define "announce"}}{{$c := .CSRF}}<tr><th>Announcement</th><th width="90">By</th><th width="130">Date</th><th width="80">Action</th></tr>
 {{range .L}}<tr><td class="a">{{link .Body}}</td><td class="b">{{.Author}}</td><td class="a"><span class="s">{{date .Created}}</span></td><td class="b">{{button $c "/announce/remove" "Remove" "id" .ID}}</td></tr>{{else}}<tr><td class="a" colspan="4">None.</td></tr>{{end}}
@@ -158,3 +159,26 @@ marquee:hover span{animation-play-state:paused}
 {{template "table"}}<tr><td class="h" colspan="4">Users</td></tr><tr><th>User</th><th>Rank</th><th>Joined</th><th>Actions</th></tr>
 {{range .D.Users}}<tr><td class="a"><b>{{.Username}}</b>{{if .Banned}} <span class="sus">banned</span>{{end}}</td><td class="b">{{if eq .Role "mod"}}moderator{{else}}{{.Role}}{{end}}</td><td class="a"><span class="s">{{date .Created}}</span></td><td class="b">{{if ne .Role "admin"}}{{if eq .Role "mod"}}{{button $c "/admin/user" "Remove moderator" "id" .ID "do" "unmod"}}{{else}}{{button $c "/admin/user" "Make moderator" "id" .ID "do" "mod"}}{{end}} {{if .Banned}}{{button $c "/admin/user" "Unban" "id" .ID "do" "unban"}}{{else}}{{button $c "/admin/user" "Ban" "id" .ID "do" "ban"}}{{end}} {{button $c "/admin/user" "Reset password" "id" .ID "do" "reset"}}{{end}}&nbsp;</td></tr>{{end}}</table>
 {{template "table"}}<tr><td class="h" colspan="3">Log</td></tr><tr><th width="130">Date</th><th width="110">Who</th><th>What</th></tr>{{range .D.Log}}<tr><td class="a"><span class="s">{{date .At}}</span></td><td class="b">{{.Actor}}</td><td class="a">{{.Action}}</td></tr>{{else}}<tr><td class="a" colspan="3">Nothing yet.</td></tr>{{end}}</table>{{template "end" .}}{{end}}
+
+{{define "pmnav"}}<p><a class="btn" href="/messages">Inbox</a> <a class="btn" href="/messages/sent">Sent</a> <a class="btn" href="/messages/new">New Message</a></p>{{end}}
+
+{{define "messages"}}{{template "top" .}}{{template "pmnav"}}{{$sent := .D.Sent}}<form method="post" action="/messages/delete">{{template "csrf" .}}<input type="hidden" name="box" value="{{.D.Box}}">
+{{template "table"}}<tr><th width="24">&nbsp;</th><th>Subject</th><th width="130">{{if $sent}}To{{else}}From{{end}}</th><th width="130">Date</th>{{if $sent}}<th width="70">Read</th>{{end}}</tr>
+{{range .D.Messages}}{{$new := and (not $sent) (eq .Seen 0)}}<tr><td class="b" align="center"><input type="checkbox" name="id" value="{{.ID}}"></td><td class="{{if $new}}g{{else}}a{{end}}"><a href="/messages/{{.ID}}">{{if $new}}<b>{{.Subject}}</b>{{else}}{{.Subject}}{{end}}</a>{{if $new}} <font color="#bb0000"><b>new</b></font>{{end}}</td><td class="b">{{if $sent}}<a href="/user/{{.To}}">{{.To}}</a>{{else}}<a href="/user/{{.From}}">{{.From}}</a>{{end}}</td><td class="a"><span class="s">{{date .Created}}</span></td>{{if $sent}}<td class="b">{{if .Seen}}yes{{else}}no{{end}}</td>{{end}}</tr>
+{{else}}<tr><td class="a" colspan="5">No messages.</td></tr>{{end}}
+{{if .D.Messages}}<tr><td class="b" colspan="5"><input class="btn" type="submit" value="Delete Ticked"></td></tr>{{end}}</table></form>
+{{template "pages" .D}}<p class="s">{{.D.Total}} of {{.D.Max}} messages. {{if $sent}}When this is full, the oldest are removed from your list.{{else}}When your inbox is full, nobody can write to you until you delete some.{{end}}</p>{{template "end" .}}{{end}}
+
+{{define "pmform"}}<tr><td class="a" width="20%" align="right">Subject:</td><td class="b"><input class="x" type="text" name="subject" size="60" maxlength="120" value="{{.Subject}}"></td></tr>
+<tr><td class="a" align="right" valign="top">Message:</td><td class="b"><textarea name="body" rows="9" cols="62">{{.Body}}</textarea></td></tr>
+<tr><td class="a" colspan="2" align="center"><input class="btn" type="submit" value="Send Message"></td></tr>{{end}}
+
+{{define "compose"}}{{template "top" .}}{{template "pmnav"}}<form method="post" action="/messages/new">{{template "csrf" .}}{{template "table"}}<tr><td class="h" colspan="2">New private message</td></tr>
+<tr><td class="a" align="right">To:</td><td class="b"><input class="x" type="text" name="to" size="28" maxlength="20" value="{{.D.To}}"></td></tr>{{template "pmform" .D}}</table></form>
+<p class="s">Moderators cannot read private messages on the forum, but they are stored on the central server and whoever runs it could. Do not send passwords.</p>{{template "end" .}}{{end}}
+
+{{define "pm"}}{{template "top" .}}{{template "pmnav"}}{{template "table"}}<tr><td class="h" colspan="2">Private message</td></tr>
+<tr><td class="a" width="20%" align="right">From:</td><td class="b"><a href="/user/{{.D.M.From}}"><b>{{.D.M.From}}</b></a></td></tr><tr><td class="a" align="right">To:</td><td class="b"><a href="/user/{{.D.M.To}}">{{.D.M.To}}</a></td></tr>
+<tr><td class="a" align="right">Sent:</td><td class="b">{{date .D.M.Created}}</td></tr><tr><td class="a" align="right" valign="top">Message:</td><td class="b">{{link .D.M.Body}}<br><br></td></tr>
+<tr><td class="a" colspan="2">{{button .CSRF "/messages/delete" "Delete" "id" .D.M.ID "box" .D.Box}}{{if .D.Received}} {{button .CSRF "/messages/block" "Block Sender" "user" .D.M.From "do" "block"}}{{end}}</td></tr></table>
+<form method="post" action="/messages/new">{{template "csrf" .}}<input type="hidden" name="to" value="{{.D.Other}}">{{template "table"}}<tr><td class="h" colspan="2">{{if .D.Received}}Reply to{{else}}Write again to{{end}} {{.D.Other}}</td></tr>{{template "pmform" (dict "Subject" .D.Re "Body" "")}}</table></form>{{template "end" .}}{{end}}
