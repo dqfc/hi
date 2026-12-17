@@ -2,7 +2,7 @@
 # Build the server, proxy app and add-on packages into dist/.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-V=1.0.0
+V=1.1.0
 W=$(mktemp -d)
 trap 'rm -rf "$W"' EXIT
 mkdir -p dist
@@ -45,7 +45,8 @@ sed 's/$/\r/' packaging/hi-proxy.txt > "$w/README.txt"
 # The hi:// add-on, for an unmodified Pale Moon
 x=$W/xpi; mkdir -p "$x/components"
 ca=$(grep -v -- ----- hi/internal/proto/ca.pem | tr -d '\n')
-sed "s|@CA_BASE64@|$ca|" browser/hi-protocol/hiProtocol.js > "$x/components/hiProtocol.js"
+real=$(grep -v "^#" hi/internal/proto/iana-tlds.txt | tr "\n" " " | sed "s/ $//")
+sed "s|@CA_BASE64@|$ca|; s|@REAL_TLDS@|$real|" browser/hi-protocol/hiProtocol.js > "$x/components/hiProtocol.js"
 sed 's|^\(component .*\) hiProtocol.js|\1 components/hiProtocol.js|' browser/hi-protocol/hiProtocol.manifest > "$x/chrome.manifest"
 cp browser/hi-protocol/install.rdf "$x/"
 python3 - "$W/win" dist/hi-proxy-$V-windows-amd64.zip "$x" dist/hi-protocol-$V.xpi <<'P'

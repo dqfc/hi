@@ -30,6 +30,7 @@ var tmplFS embed.FS
 
 type Server struct {
 	st    *Store
+	ix    *Index
 	reg   *registry
 	lim   *limiter
 	tmpl  *template.Template
@@ -54,12 +55,12 @@ type authCode struct {
 	expires time.Time
 }
 
-func New(st *Store) (*Server, error) {
-	s := &Server{st: st, reg: newRegistry(), lim: newLimiter(), links: map[string]*linkReq{}, codes: map[string]authCode{}}
+func New(st *Store, ix *Index) (*Server, error) {
+	s := &Server{st: st, ix: ix, reg: newRegistry(), lim: newLimiter(), links: map[string]*linkReq{}, codes: map[string]authCode{}}
 	var err error
 	s.tmpl, err = template.New("").Funcs(template.FuncMap{
 		"date": func(t int64) string { return time.Unix(t, 0).UTC().Format("2 Jan 2006 15:04") },
-		"link": linkify, "button": button,
+		"link": linkify, "button": button, "tlds": proto.TLDText,
 		"dict": func(kv ...any) map[string]any {
 			m := map[string]any{}
 			for i := 0; i+1 < len(kv); i += 2 {
@@ -73,7 +74,8 @@ func New(st *Store) (*Server, error) {
 	}
 	s.proxy = s.newSiteProxy()
 	s.api = s.apiRoutes()
-	s.sites = map[string]http.Handler{"whois.hi": s.whoisRoutes(), "forum.hi": s.forumRoutes(), "accounts.hi": s.accountRoutes()}
+	s.sites = map[string]http.Handler{"whois.hi": s.whoisRoutes(), "forum.hi": s.forumRoutes(), "accounts.hi": s.accountRoutes(), "search.hi": s.searchRoutes()}
+	go s.crawl()
 	return s, nil
 }
 
@@ -308,7 +310,12 @@ func (s *Server) get(f func(http.ResponseWriter, *http.Request) error) http.Hand
 	}
 }
 
+// redirect writes hi:// targets as http://. Hi Browser shows both as hi://, and the
+// web views in the mobile apps can only follow the latter.
 func redirect(w http.ResponseWriter, to string) {
+	if rest, ok := strings.CutPrefix(to, "hi://"); ok {
+		to = "http://" + rest
+	}
 	w.Header().Set("Location", to)
 	w.WriteHeader(http.StatusSeeOther)
 }
@@ -391,6 +398,9 @@ func (s *Server) apiRoutes() http.Handler {
 	m := http.NewServeMux()
 	m.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
 		s.message(w, 200, "hi", "hi central server", "This is the hub of the hi network. Open hi://accounts.hi in the browser to begin.")
+	})
+	m.HandleFunc("GET /_hi/tlds", func(w http.ResponseWriter, r *http.Request) {
+		jsonOut(w, 200, proto.TLDList{TLDs: proto.TLDs()})
 	})
 	m.HandleFunc("POST /_hi/link/start", s.linkStart)
 	m.HandleFunc("POST /_hi/link/poll", s.linkPoll)

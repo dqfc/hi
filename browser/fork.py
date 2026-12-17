@@ -9,6 +9,8 @@ Pale Moon's name and artwork are trademarks that modified builds may not use,
 so this adds separate branding. It can be run again after editing hi-protocol/.
 Needs Pillow for the icons.
 """
+import base64
+import io
 import os
 import re
 import shutil
@@ -115,7 +117,7 @@ def branding():
                 'pref("general.useragent.compatMode.firefox", true);\n'
                 'pref("general.useragent.compatMode.version", "140.0");\n')
     path = os.path.join(PM, "locales", "generic", "profile", "bookmarks.html.in")
-    links = ("Forum", "forum"), ("Whois", "whois"), ("My Account", "accounts")
+    links = ("Search", "search"), ("Forum", "forum"), ("Whois", "whois"), ("My Account", "accounts")
     text = open(path, encoding="utf-8").read()
     text = re.sub(r"(    <DL><p>\n)(?: +<DT><A HREF=.*\n)+", lambda m: m.group(1) + "".join(
         '        <DT><A HREF="hi://%s.hi/">%s</A>\n' % (host, name) for name, host in links), text)
@@ -146,9 +148,11 @@ def protocol():
     os.makedirs(dst, exist_ok=True)
     ca = open(os.path.join(HERE, "..", "hi", "internal", "proto", "ca.pem")).read()
     ca = "".join(l for l in ca.splitlines() if "-----" not in l)
+    with open(os.path.join(HERE, "..", "hi", "internal", "proto", "iana-tlds.txt")) as f:
+        real = [l.strip() for l in f if not l.startswith("#")]
     js = open(os.path.join(HERE, "hi-protocol", "hiProtocol.js")).read()
     with open(os.path.join(dst, "hiProtocol.js"), "w", newline="\n") as f:
-        f.write(js.replace("@CA_BASE64@", ca))
+        f.write(js.replace("@CA_BASE64@", ca).replace("@REAL_TLDS@", " ".join(real)))
     shutil.copy(os.path.join(HERE, "hi-protocol", "hiProtocol.manifest"), dst)
     with open(os.path.join(dst, "moz.build"), "w", newline="\n") as f:
         f.write("EXTRA_COMPONENTS += [\n    'hiProtocol.js',\n    'hiProtocol.manifest',\n]\n")
@@ -162,6 +166,28 @@ def platform():
     edit(os.path.join(SRC, "platform", "dom", "base", "nsIDocument.h"),
          (r'^    return !scheme\.EqualsLiteral\("http"\) &&\n(           !scheme\.EqualsLiteral\("hi"\) &&\n)?',
           '    return !scheme.EqualsLiteral("http") &&\n           !scheme.EqualsLiteral("hi") &&\n'))
+
+
+def search():
+    """Offer search.hi in the search box."""
+    plugins = os.path.join(PM, "locales", "en-US", "searchplugins")
+    buf = io.BytesIO()
+    icon(16).save(buf, "PNG")
+    # The search service only takes http addresses; hi hosts open as hi:// anyway.
+    with open(os.path.join(plugins, "search-hi.xml"), "w", newline="\n") as f:
+        f.write('<?xml version="1.0" encoding="UTF-8"?>\n'
+                '<OpenSearchDescription xmlns="http://a9.com/-/spec/opensearch/1.1/">\n'
+                '  <ShortName>search.hi</ShortName>\n  <Description>Search the hi network</Description>\n'
+                '  <InputEncoding>UTF-8</InputEncoding>\n'
+                '  <Image width="16" height="16">data:image/png;base64,%s</Image>\n'
+                '  <Url type="text/html" method="get" template="http://search.hi/search">\n'
+                '    <Param name="q" value="{searchTerms}"/>\n  </Url>\n'
+                '</OpenSearchDescription>\n' % base64.b64encode(buf.getvalue()).decode())
+    path = os.path.join(plugins, "list.txt")
+    names = open(path).read().split()
+    if "search-hi" not in names:
+        with open(path, "w", newline="\n") as f:
+            f.write("\n".join(["search-hi"] + names) + "\n")
 
 
 def windows():
@@ -198,6 +224,7 @@ def windows():
 
 branding()
 identity()
+search()
 windows()
 platform()
 protocol()

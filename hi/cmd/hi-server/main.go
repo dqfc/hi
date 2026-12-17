@@ -36,6 +36,7 @@ func main() {
 	key := flag.String("key", filepath.Join(home, "server-key.pem"), "server private key")
 	data := flag.String("data", filepath.Join(home, "data"), "folder for the database and log")
 	maxMB := flag.Int64("max-db", 200, "stop accepting sign-ups, domains and posts when the database reaches this many MB")
+	maxIx := flag.Int64("max-index", 50, "largest size of the search index in MB")
 	flag.Parse()
 
 	pair, err := tls.LoadX509KeyPair(*cert, *key)
@@ -59,7 +60,11 @@ func main() {
 	if err != nil {
 		log.Fatalf("database: %v", err)
 	}
-	s, err := server.New(st)
+	ix, err := server.OpenIndex(filepath.Join(*data, "search.db"), *maxIx<<20)
+	if err != nil {
+		log.Fatalf("search index: %v", err)
+	}
+	s, err := server.New(st, ix)
 	if err != nil {
 		log.Fatal(err)
 	}

@@ -155,7 +155,7 @@ func AddForward(s *ConfigStore, port int, domain string) error {
 	if port < 1 || port > 65535 {
 		return errors.New("the port must be between 1 and 65535")
 	}
-	name, err := proto.ParseDomain(domain)
+	name, err := proto.ParseName(domain)
 	if err != nil {
 		return err
 	}

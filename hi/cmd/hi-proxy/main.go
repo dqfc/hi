@@ -109,7 +109,7 @@ func run(cfg, ui string, args []string) error {
 	case "unlink":
 		return proxyapp.Unlink(s)
 	case "check":
-		name, err := proto.ParseDomain(args[0])
+		name, err := proto.ParseName(args[0])
 		if err != nil {
 			return err
 		}

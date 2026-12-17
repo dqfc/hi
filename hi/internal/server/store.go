@@ -43,6 +43,7 @@ CREATE TABLE IF NOT EXISTS posts(
 CREATE INDEX IF NOT EXISTS posts_thread ON posts(thread_id, id);
 CREATE TABLE IF NOT EXISTS audit(
   id INTEGER PRIMARY KEY, actor TEXT NOT NULL, action TEXT NOT NULL, at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS tlds(name TEXT PRIMARY KEY);
 CREATE TABLE IF NOT EXISTS announcements(
   id INTEGER PRIMARY KEY, scope TEXT NOT NULL, body TEXT NOT NULL, author TEXT NOT NULL, created INTEGER NOT NULL);
 INSERT INTO boards(name, about) SELECT 'General', 'Anything about the hi network'
@@ -94,6 +95,10 @@ func OpenStore(path string, max int64) (*Store, error) {
 		return nil, err
 	}
 	s := &Store{db, max}
+	if err := s.loadTLDs(); err != nil {
+		db.Close()
+		return nil, err
+	}
 	s.tidy()
 	go func() {
 		for range time.Tick(time.Hour) {
@@ -315,11 +320,11 @@ func (s *Store) Devices(uid int64) ([]Device, error) {
 }
 
 // builtin names are served by the central server itself.
-var builtin = map[string]bool{"whois.hi": true, "forum.hi": true, "accounts.hi": true}
+var builtin = map[string]bool{"whois.hi": true, "forum.hi": true, "accounts.hi": true, "search.hi": true}
 
 // reservedLabels are kept back on every TLD because they invite impersonation.
 // The administrator can still assign them.
-var reservedLabels = map[string]bool{"whois": true, "forum": true, "accounts": true, "account": true,
+var reservedLabels = map[string]bool{"whois": true, "forum": true, "search": true, "accounts": true, "account": true,
 	"admin": true, "login": true, "support": true, "www": true, "hi": true, "central": true}
 
 const maxDomains = 25
@@ -450,4 +455,50 @@ func (s *Store) Announcements(scope string) ([]Announcement, error) {
 	return list(s, func(r *sql.Rows, a *Announcement) error {
 		return r.Scan(&a.ID, &a.Scope, &a.Body, &a.Author, &a.Created)
 	}, `SELECT id,scope,body,author,created FROM announcements WHERE scope=? ORDER BY id DESC`, scope)
+}
+
+// loadTLDs puts the stored endings into use, storing the defaults the first time.
+func (s *Store) loadTLDs() error {
+	l, err := list(s, func(r *sql.Rows, t *string) error { return r.Scan(t) }, `SELECT name FROM tlds ORDER BY rowid`)
+	if err != nil {
+		return err
+	}
+	if len(l) == 0 {
+		l = proto.DefaultTLDs
+		for _, t := range l {
+			if _, err := s.db.Exec(`INSERT INTO tlds VALUES(?)`, t); err != nil {
+				return err
+			}
+		}
+	}
+	proto.SetTLDs(l)
+	return nil
+}
+
+func (s *Store) AddTLD(t string) error {
+	if err := proto.CheckTLD(t); err != nil {
+		return errUser("Cannot add it: " + err.Error() + ".")
+	}
+	if len(proto.TLDs()) >= 100 {
+		return errUser("There are already 100 endings.")
+	}
+	if _, err := s.db.Exec(`INSERT OR IGNORE INTO tlds VALUES(?)`, t); err != nil {
+		return err
+	}
+	return s.loadTLDs()
+}
+
+// RemoveTLD only works while no domain uses the ending.
+func (s *Store) RemoveTLD(t string) error {
+	if t == "hi" {
+		return errUser(".hi is needed by the network itself.")
+	}
+	res, err := s.db.Exec(`DELETE FROM tlds WHERE name=?1 AND NOT EXISTS(SELECT 1 FROM domains WHERE name LIKE '%.'||?1)`, t)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return errUser("Domains still use ." + t + ", or it is not on the list.")
+	}
+	return s.loadTLDs()
 }

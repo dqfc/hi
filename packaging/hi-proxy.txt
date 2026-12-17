@@ -9,7 +9,7 @@ Linux:   run ./hi-proxy (or "hi-proxy" if you installed the .deb).
 
 1. Press "Link an account". Enter the code at hi://accounts.hi/link in the
    hi browser.
-2. Enter a port and a domain ending in .hi, .wd or .qqq. If the domain is free
+2. Enter a port and a domain such as hello.hi. If the domain is free
    it becomes yours. Add as many ports as you like, each on its own domain.
 
 Anyone on the hi network can open a port you forward.

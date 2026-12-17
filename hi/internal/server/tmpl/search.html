@@ -1,0 +1,50 @@
+{{define "searchtop"}}<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN" "http://www.w3.org/TR/html4/loose.dtd">
+<html><head><meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+<title>{{.Title}} - search.hi</title>
+<style type="text/css">
+body{margin:6px 8px;background:#fff;color:#000;font-family:Arial,Helvetica,sans-serif;font-size:13px}
+td{font-size:13px}
+a:link{color:#0000cc}a:visited{color:#551a8b}a:active{color:#ff0000}
+form{margin:0}
+.logo{font-family:"Times New Roman",Times,serif;font-size:68px;letter-spacing:-2px}
+.small{font-family:"Times New Roman",Times,serif;font-size:34px;letter-spacing:-1px}
+a.small:link,a.small:visited{text-decoration:none}
+input{font-family:Arial,Helvetica,sans-serif;font-size:13px}
+.r{margin:0 0 17px;width:600px}
+.r a.t{font-size:16px}
+.u{color:#008000}
+.on{color:#008000;font-weight:bold}.off{color:#777;font-weight:bold}.na{color:#b05a00;font-weight:bold}
+.s{font-size:11px;color:#666}
+marquee{display:block;overflow:hidden;white-space:nowrap}
+marquee span{display:inline-block;padding-left:100%;animation:scroll 22s linear infinite}
+marquee:hover span{animation-play-state:paused}
+@keyframes scroll{from{transform:translateX(0)}to{transform:translateX(-100%)}}
+</style></head><body>
+<table width="100%" cellspacing="0" cellpadding="0" border="0"><tr><td nowrap><b>Search</b> &nbsp; <a href="hi://forum.hi/">Forum</a> &nbsp; <a href="hi://whois.hi/">Whois</a> &nbsp; <a href="hi://accounts.hi/">My Account</a></td></tr></table>
+<hr size="1" noshade color="#c9d7f1">
+{{if .Global}}<table width="100%" cellspacing="0" cellpadding="3" border="0"><tr><td bgcolor="#fff8dd"><marquee scrollamount="4"><span><b>{{range $i, $a := .Global}}{{if $i}} &nbsp;&nbsp;***&nbsp;&nbsp; {{end}}{{link $a.Body}}{{end}}</b></span></marquee></td></tr></table>{{end}}{{end}}
+
+{{define "logo"}}<font color="#0b5cad">h</font><font color="#e07b00">i</font> <font color="#2e8b3d">s</font><font color="#b3261e">e</font><font color="#0b5cad">a</font><font color="#e07b00">r</font><font color="#2e8b3d">c</font><font color="#b3261e">h</font>{{end}}
+{{define "searchend"}}<center><br><hr size="1" noshade color="#c9d7f1"><span class="s"><a href="/about">About search.hi</a> - <a href="hi://forum.hi/">Forum</a> - <a href="hi://whois.hi/">Whois</a><br><br>The hi network</span></center></body></html>{{end}}
+
+{{define "searchhome"}}{{template "searchtop" .}}<center><br><br><div class="logo">{{template "logo"}}</div><br>
+<form method="get" action="/search"><input type="text" name="q" size="55" maxlength="200" title="Search"><br><br>
+<input type="submit" value="Hi Search"> <input type="submit" name="lucky" value="I'm Feeling Lucky"></form>
+<br><br><p>Searching <b>{{.D.Pages}}</b> pages on <b>{{.D.Sites}}</b> sites</p><br></center>{{template "searchend" .}}{{end}}
+
+{{define "results"}}{{template "searchtop" .}}{{$q := .D.Q}}
+<table cellspacing="0" cellpadding="4" border="0"><tr><td><a class="small" href="/">{{template "logo"}}</a></td><td><form method="get" action="/search"><input type="text" name="q" size="45" maxlength="200" value="{{$q}}"> <input type="submit" value="Search"></form></td></tr></table>
+<table width="100%" cellspacing="0" cellpadding="3" border="0" style="border-top:1px solid #3366cc"><tr><td bgcolor="#e5ecf9"><b>Websites</b></td><td bgcolor="#e5ecf9" align="right">{{if .D.Total}}Results <b>{{.D.From}}</b> - <b>{{.D.To}}</b> of <b>{{.D.Total}}</b> for <b>{{$q}}</b>. (<b>{{.D.Time}}</b> seconds){{end}}&nbsp;</td></tr></table><br>
+{{range .D.Results}}<div class="r"><a class="t" href="hi://{{.Host}}{{.Path}}">{{.Title}}</a><br>{{if .Snippet}}{{.Snippet}}<br>{{end}}
+<span class="u">{{.Host}}{{if ne .Path "/"}}{{.Path}}{{end}}</span> - {{if eq .State "online"}}<span class="on">This site is online</span>{{else if eq .State "offline"}}<span class="off">This site is offline</span>{{else}}<span class="na">This site is not answering</span>{{end}}{{if ne .State "online"}} <span class="s">{{if .Seen}}(last seen {{date .Seen}} UTC){{else}}(not seen online yet){{end}}</span>{{end}}
+{{if .More}}<br><a class="s" href="/search?q={{printf "site:%s %s" .Host $q}}">More results from {{.Host}}</a>{{end}}</div>
+{{else}}<p>Your search - <b>{{$q}}</b> - did not match any websites.</p><p>Suggestions:</p><ul><li>Check the spelling.</li><li>Try fewer or different words.</li><li>New sites appear within a minute or two of coming online.</li></ul>{{end}}
+{{if gt (len .D.Pages) 1}}<center><p>{{if .D.Prev}}<a href="/search?q={{$q}}&amp;page={{.D.Prev}}"><b>Previous</b></a> {{end}}{{$c := .D.Cur}}{{range .D.Pages}}{{if eq . $c}}<font color="#b3261e"><b>{{.}}</b></font> {{else}}<a href="/search?q={{$q}}&amp;page={{.}}">{{.}}</a> {{end}}{{end}}{{if .D.Next}}<a href="/search?q={{$q}}&amp;page={{.D.Next}}"><b>Next</b></a>{{end}}</p></center>{{end}}{{template "searchend" .}}{{end}}
+
+{{define "searchabout"}}{{template "searchtop" .}}<table width="600" cellspacing="0" cellpadding="0" border="0"><tr><td><a class="small" href="/">{{template "logo"}}</a>
+<h3>What is listed</h3><p>Every registered domain, with up to 50 pages from each site. A site is visited when it first comes online and about every 6 hours after that.</p>
+<h3>Search tips</h3><p>All words must match. Add <b>site:hello.hi</b> to search one site only.</p>
+<h3>Keeping pages out</h3><p>The crawler calls itself <b>hi-search</b> and obeys robots.txt. To keep your whole site out, serve this as /robots.txt:</p>
+<pre>User-agent: hi-search
+Disallow: /</pre>
+<p>Your domain name will still be listed, as it is on whois.hi. To keep out a single page, put this in its head:</p><pre>&lt;meta name="robots" content="noindex"&gt;</pre></td></tr></table>{{template "searchend" .}}{{end}}

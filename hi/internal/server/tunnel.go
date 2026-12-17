@@ -23,6 +23,7 @@ type tunnel struct {
 	sess   *yamux.Session
 	user   int64
 	device int64
+	since  int64
 }
 
 // registry knows which connected proxy app serves which domain.
@@ -128,7 +129,7 @@ func (s *Server) serveTunnel(w http.ResponseWriter, r *http.Request, u *User, de
 		return
 	}
 	defer sess.Close()
-	t := &tunnel{sess: sess, user: u.ID, device: dev}
+	t := &tunnel{sess: sess, user: u.ID, device: dev, since: now()}
 	s.reg.add(t)
 	defer s.reg.remove(t)
 
@@ -148,7 +149,7 @@ func (s *Server) serveTunnel(w http.ResponseWriter, r *http.Request, u *User, de
 		if json.Unmarshal([]byte(line), &req) != nil || len(req.Domains) > 500 {
 			return
 		}
-		reply := proto.TunnelReply{Results: map[string]string{}}
+		reply := proto.TunnelReply{Results: map[string]string{}, TLDs: proto.TLDs()}
 		var live []string
 		for _, raw := range req.Domains {
 			reply.Results[raw] = s.tunnelDomain(raw, u)
@@ -183,6 +184,28 @@ func (s *Server) tunnelDomain(raw string, u *User) string {
 
 var errOffline = errors.New("offline")
 
+// dialSite opens a stream to the proxy app that serves a domain right now.
+func (s *Server) dialSite(_ context.Context, _, addr string) (net.Conn, error) {
+	host := proto.CleanHost(addr)
+	owner, err := s.st.Route(host)
+	if err != nil {
+		return nil, err
+	}
+	t := s.reg.find(host, owner)
+	if owner == 0 || t == nil {
+		return nil, errOffline
+	}
+	c, err := t.sess.Open()
+	if err != nil {
+		return nil, errOffline
+	}
+	if _, err := io.WriteString(c, host+"\n"); err != nil {
+		c.Close()
+		return nil, errOffline
+	}
+	return c, nil
+}
+
 // newSiteProxy forwards requests through the owner's tunnel. Each request gets
 // its own stream, so a pooled connection can never outlive a change of owner.
 func (s *Server) newSiteProxy() *httputil.ReverseProxy {
@@ -196,26 +219,13 @@ func (s *Server) newSiteProxy() *httputil.ReverseProxy {
 			DisableKeepAlives:     true,
 			DisableCompression:    true,
 			ResponseHeaderTimeout: 2 * time.Minute,
-			DialContext: func(ctx context.Context, _, addr string) (net.Conn, error) {
-				host := proto.CleanHost(addr)
-				owner, err := s.st.Route(host)
-				if err != nil {
-					return nil, err
-				}
-				t := s.reg.find(host, owner)
-				if owner == 0 || t == nil {
-					return nil, errOffline
-				}
-				c, err := t.sess.Open()
-				if err != nil {
-					return nil, errOffline
-				}
-				if _, err := io.WriteString(c, host+"\n"); err != nil {
-					c.Close()
-					return nil, errOffline
-				}
-				return c, nil
-			},
+			DialContext:           s.dialSite,
+		},
+		ModifyResponse: func(r *http.Response) error {
+			if rest, ok := strings.CutPrefix(r.Header.Get("Location"), "hi://"); ok {
+				r.Header.Set("Location", "http://"+rest) // see redirect
+			}
+			return nil
 		},
 		ErrorLog: log.New(io.Discard, "", 0),
 		ErrorHandler: func(w http.ResponseWriter, r *http.Request, err error) {

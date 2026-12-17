@@ -23,7 +23,27 @@ const PREF_HOST = "network.hi.server.host";
 const PREF_PORT = "network.hi.server.port";
 const DEFAULT_HOST = "64.181.238.236";
 const DEFAULT_PORT = 8477;
-const TLD = /\.(hi|wd|qqq)$/i;
+const PREF_TLDS = "network.hi.tlds";
+const DEFAULT_TLDS = "hi,wd,qqq";
+const REFRESH_EVERY = 60 * 60 * 1000;
+const REFRESH_UNKNOWN = 10 * 1000;
+
+// Endings of the public internet. The central server decides which endings belong
+// to hi, but it can never claim one of these and so take over an ordinary site.
+const REAL_TLDS = new Set("@REAL_TLDS@".split(" ").concat(["local", "localhost", "onion", "internal",
+  "test", "invalid", "example", "home", "corp", "lan", "mail", "arpa", "alt"]));
+
+function cleanTLDs(list) {
+  return list.map(t => String(t).toLowerCase())
+             .filter(t => /^[a-z][a-z0-9]{0,15}$/.test(t) && !REAL_TLDS.has(t)).slice(0, 200);
+}
+
+let gTLDs = new Set(["hi"]);
+
+function isHiHost(host) {
+  let dot = host.lastIndexOf(".");
+  return dot > 0 && gTLDs.has(host.substring(dot + 1).toLowerCase());
+}
 
 // The hi authority. It is name-constrained to the central server's address, so
 // trusting it does not let it vouch for any other site.
@@ -31,7 +51,7 @@ const CA_BASE64 = "@CA_BASE64@";
 
 function isHiURI(uri) {
   try {
-    return (uri.schemeIs("http") || uri.schemeIs("hi")) && TLD.test(uri.host);
+    return (uri.schemeIs("http") || uri.schemeIs("hi")) && isHiHost(uri.host);
   } catch (e) {
     return false;
   }
@@ -51,6 +71,8 @@ function withScheme(uri, scheme) {
 
 // A single service; it also installs the proxy filter and observer at startup.
 function HiProtocol() {
+  this._lastRefresh = 0;
+  this._loadTLDs();
   this._pps = Cc["@mozilla.org/network/protocol-proxy-service;1"]
                 .getService(Ci.nsIProtocolProxyService);
   this._pps.registerFilter(this, 0);
@@ -80,6 +102,7 @@ HiProtocol.prototype = {
   },
 
   newChannel2: function(uri, loadInfo) {
+    this._refreshTLDs(isHiURI(uri) ? REFRESH_EVERY : REFRESH_UNKNOWN);
     if (!isHiURI(uri)) {
       // Never let hi://example.com fall through to the ordinary web.
       throw Components.Exception("not a hi domain", Cr.NS_ERROR_UNKNOWN_HOST);
@@ -101,7 +124,7 @@ HiProtocol.prototype = {
     } catch (e) {
       return proxy;
     }
-    if (!TLD.test(host)) {
+    if (!isHiHost(host)) {
       return proxy;
     }
     return service.newProxyInfo("https", this._host, this._port,
@@ -121,6 +144,11 @@ HiProtocol.prototype = {
     switch (topic) {
       case "profile-after-change":
         this._trustAuthority();
+        Services.obs.addObserver(this, "final-ui-startup", false);
+        break;
+      case "final-ui-startup":
+        Services.obs.removeObserver(this, "final-ui-startup");
+        this._refreshTLDs(0);
         break;
       case "http-on-modify-request":
         this._present(subject.QueryInterface(Ci.nsIChannel));
@@ -141,6 +169,39 @@ HiProtocol.prototype = {
     if (isHiURI(channel.URI)) {
       channel.originalURI = withScheme(channel.URI, "hi");
       channel.loadFlags &= ~Ci.nsIChannel.LOAD_REPLACE;
+    }
+  },
+
+  _loadTLDs: function() {
+    let saved = Services.prefs.getPrefType(PREF_TLDS) ? Services.prefs.getCharPref(PREF_TLDS) : DEFAULT_TLDS;
+    gTLDs = new Set(["hi"].concat(cleanTLDs(saved.split(/[\s,]+/))));
+  },
+
+  // Fetch the list of endings from the central server, at most once per maxAge
+  // milliseconds. The last good list is kept in the preferences.
+  _refreshTLDs: function(maxAge) {
+    let now = Date.now();
+    if (maxAge && Math.abs(now - this._lastRefresh) < maxAge) {
+      return;
+    }
+    this._lastRefresh = now;
+    try {
+      let xhr = Cc["@mozilla.org/xmlextras/xmlhttprequest;1"].createInstance(Ci.nsIXMLHttpRequest);
+      xhr.mozBackgroundRequest = true; // no dialogs
+      xhr.open("GET", "https://" + this._host + ":" + this._port + "/_hi/tlds", true);
+      xhr.timeout = 15000;
+      xhr.responseType = "json";
+      xhr.channel.loadFlags |= Ci.nsIRequest.LOAD_BYPASS_CACHE | Ci.nsIRequest.LOAD_ANONYMOUS;
+      xhr.onload = () => {
+        let list = xhr.status == 200 && xhr.response && xhr.response.tlds;
+        if (Array.isArray(list) && list.length) {
+          Services.prefs.setCharPref(PREF_TLDS, cleanTLDs(list).join(","));
+          this._loadTLDs();
+        }
+      };
+      xhr.send(null);
+    } catch (e) {
+      Cu.reportError("hi: could not fetch the list of endings: " + e);
     }
   },
 

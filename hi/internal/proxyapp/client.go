@@ -193,6 +193,7 @@ func (e *Engine) session(ctx context.Context, c Config) error {
 		if err := dec.Decode(&rep); err != nil {
 			return err
 		}
+		proto.SetTLDs(rep.TLDs)
 		e.status.set("connected", rep.Results)
 		select {
 		case <-changed:

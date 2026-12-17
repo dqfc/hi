@@ -292,7 +292,7 @@ func (s *Server) adminRoutes(m *http.ServeMux) {
 			return err
 		}
 		s.render(w, r, 200, "admin", page{Title: "Admin panel", User: u, Notice: notice,
-			D: map[string]any{"Q": q, "Domains": ds, "Users": users, "Log": log}})
+			D: map[string]any{"Q": q, "Domains": ds, "Users": users, "Log": log, "TLDs": proto.TLDs()}})
 		return nil
 	}
 	m.HandleFunc("GET /admin", s.get(s.admin(func(w http.ResponseWriter, r *http.Request, u *User) error { return show(w, r, u, "") })))
@@ -310,6 +310,13 @@ func (s *Server) adminRoutes(m *http.ServeMux) {
 			return show(w, r, u, done)
 		})))
 	}
+	act("tld", func(r *http.Request, _ *User) (string, error) {
+		t := strings.TrimPrefix(strings.ToLower(strings.TrimSpace(r.FormValue("tld"))), ".")
+		if r.FormValue("do") == "remove" {
+			return "Removed the ending ." + t + ".", s.st.RemoveTLD(t)
+		}
+		return "Added the ending ." + t + ".", s.st.AddTLD(t)
+	})
 	act("domain", func(r *http.Request, _ *User) (string, error) {
 		name, err := proto.ParseDomain(r.FormValue("domain"))
 		if err != nil {

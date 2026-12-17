@@ -65,7 +65,7 @@ func (u *UI) page(w http.ResponseWriter, notice, problem string) {
 	h.Set("X-Frame-Options", "DENY")
 	h.Set("Referrer-Policy", "no-referrer")
 	h.Set("Cache-Control", "no-store")
-	uiTmpl.Execute(w, map[string]any{"C": c, "Status": status, "Rows": rows, "Link": link, "Notice": notice, "Problem": problem})
+	uiTmpl.Execute(w, map[string]any{"C": c, "Status": status, "Rows": rows, "Link": link, "Notice": notice, "Problem": problem, "TLDs": proto.TLDText()})
 }
 
 func (u *UI) startLink() error {
@@ -135,7 +135,7 @@ func (u *UI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		err, notice = Unlink(u.store), "This app is no longer linked."
 	case "/check":
 		var name string
-		if name, err = proto.ParseDomain(domain); err == nil {
+		if name, err = proto.ParseName(domain); err == nil {
 			var k proto.Check
 			if err = API(c, "GET", "check", url.Values{"domain": {name}}, &k); err == nil {
 				switch {

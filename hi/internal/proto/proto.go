@@ -19,7 +19,9 @@ import (
 	"io"
 	"net"
 	"regexp"
+	"slices"
 	"strings"
+	"sync/atomic"
 )
 
 const (
@@ -28,7 +30,59 @@ const (
 	APIPrefix     = "/_hi/"
 )
 
-var TLDs = []string{"hi", "wd", "qqq"}
+// DefaultTLDs are the endings a new central server starts with. After that the
+// administrator manages the list; proxy apps and browsers fetch it.
+var DefaultTLDs = []string{"hi", "wd", "qqq"}
+
+var tlds atomic.Pointer[[]string]
+
+func init() { SetTLDs(DefaultTLDs) }
+
+// TLDs returns the endings currently in use.
+func TLDs() []string { return *tlds.Load() }
+
+func SetTLDs(l []string) {
+	if len(l) > 0 {
+		l = slices.Clone(l)
+		tlds.Store(&l)
+	}
+}
+
+// TLDText is the list as it reads in a sentence: ".hi, .wd or .qqq".
+func TLDText() string {
+	l := TLDs()
+	if len(l) == 1 {
+		return "." + l[0]
+	}
+	return "." + strings.Join(l[:len(l)-1], ", .") + " or ." + l[len(l)-1]
+}
+
+// Endings of the public internet, from data.iana.org. They must never become hi
+// endings: every browser would then send those sites to the central server. The
+// browser checks against the same file.
+//
+//go:embed iana-tlds.txt
+var ianaTLDs string
+
+var (
+	tldRE      = regexp.MustCompile(`^[a-z][a-z0-9]{0,15}$`)
+	specialTLD = []string{"local", "localhost", "onion", "internal", "test", "invalid", "example", "home", "corp", "lan", "mail", "arpa", "alt"}
+)
+
+// CheckTLD says whether an ending may be added to the hi network.
+func CheckTLD(t string) error {
+	if !tldRE.MatchString(t) {
+		return errors.New("an ending is 1 to 16 letters and digits, starting with a letter")
+	}
+	if slices.Contains(specialTLD, t) || slices.Contains(strings.Fields(ianaTLDs), t) {
+		return errors.New("." + t + " belongs to the normal internet and cannot be used")
+	}
+	return nil
+}
+
+type TLDList struct {
+	TLDs []string `json:"tlds"`
+}
 
 // CAPEM is the public certificate of the authority that signs the central
 // server. cmd/hi-keygen writes it. Its private key is never in the source tree.
@@ -43,6 +97,7 @@ type TunnelSet struct {
 // TunnelReply maps each requested domain to "" when live, or to a reason.
 type TunnelReply struct {
 	Results map[string]string `json:"results"`
+	TLDs    []string          `json:"tlds,omitempty"`
 }
 
 type LinkStart struct {
@@ -78,15 +133,7 @@ var label = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$`)
 // IsHiHost reports whether host is under one of our TLDs.
 func IsHiHost(host string) bool {
 	i := strings.LastIndexByte(host, '.')
-	if i < 0 {
-		return false
-	}
-	for _, t := range TLDs {
-		if host[i+1:] == t {
-			return true
-		}
-	}
-	return false
+	return i >= 0 && slices.Contains(TLDs(), host[i+1:])
 }
 
 // CleanHost lowercases a host and strips any port and trailing dot.
@@ -100,16 +147,26 @@ func CleanHost(h string) string {
 // ParseDomain validates a registrable name such as hello.hi. It accepts a
 // pasted hi:// address too.
 func ParseDomain(s string) (string, error) {
+	s, err := ParseName(s)
+	if err == nil && !IsHiHost(s) {
+		return "", errors.New("the name must end in " + TLDText())
+	}
+	return s, err
+}
+
+// ParseName checks the form of a name but not its ending. Proxy apps use it, so
+// that the central server alone decides which endings exist.
+func ParseName(s string) (string, error) {
 	s = strings.ToLower(strings.TrimSpace(s))
 	s = strings.TrimSuffix(strings.TrimPrefix(s, "hi://"), "/")
-	if !IsHiHost(s) {
-		return "", errors.New("the name must end in .hi, .wd or .qqq")
+	if !strings.Contains(s, ".") {
+		return "", errors.New("write the whole name, for example hello.hi")
 	}
 	i := strings.IndexByte(s, '.')
 	if i != strings.LastIndexByte(s, '.') {
 		return "", errors.New("subdomains are not supported")
 	}
-	if !label.MatchString(s[:i]) {
+	if !label.MatchString(s[:i]) || !tldRE.MatchString(s[i+1:]) {
 		return "", errors.New("use only letters, digits and inner hyphens, up to 63 characters")
 	}
 	return s, nil

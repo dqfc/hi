@@ -32,10 +32,10 @@ marquee:hover span{animation-play-state:paused}
 .on{color:#007700;font-weight:bold}.off{color:#777}.sus{color:#bb0000;font-weight:bold}
 </style></head><body><center>
 <table id="page" width="780" cellspacing="0" cellpadding="0" border="0">
-<tr><td id="logo"><table width="100%" cellspacing="0" cellpadding="0" border="0"><tr><td><font color="#ffffff"><b>{{.Site}}</b></font></td>
+<tr><td id="logo" data-nosnippet><table width="100%" cellspacing="0" cellpadding="0" border="0"><tr><td><font color="#ffffff"><b>{{.Site}}</b></font></td>
 <td align="right"><span>{{if .User}}Welcome, <font color="#ffffff">{{.User.Username}}</font>{{else}}The hi network{{end}}</span></td></tr></table></td></tr>
-<tr><td id="nav"><table width="100%" cellspacing="2" cellpadding="0" border="0"><tr><td nowrap>
-<a class="btn" href="hi://forum.hi/">Forum</a> <a class="btn" href="hi://whois.hi/">Whois</a> <a class="btn" href="hi://accounts.hi/">My Account</a>
+<tr><td id="nav" data-nosnippet><table width="100%" cellspacing="2" cellpadding="0" border="0"><tr><td nowrap>
+<a class="btn" href="hi://search.hi/">Search</a> <a class="btn" href="hi://forum.hi/">Forum</a> <a class="btn" href="hi://whois.hi/">Whois</a> <a class="btn" href="hi://accounts.hi/">My Account</a>
 {{if .User}}{{if and (eq .Site "accounts.hi") .User.Admin}} <a class="btn" href="/admin">Admin Panel</a>{{end}}{{if and (eq .Site "forum.hi") .User.Mod}} <a class="btn" href="/admin">Forum Panel</a>{{end}}{{end}}</td>
 <td align="right" nowrap>{{if .CSRF}}{{if .User}}{{button .CSRF "/logout" "Log Out"}}{{else if ne .Site "whois.hi"}}<a class="btn" href="/login">Log In</a>{{end}}{{end}}</td></tr></table></td></tr>
 {{if .Global}}<tr><td bgcolor="#ffcc33" style="border-bottom:1px solid #23405c;padding:3px"><marquee scrollamount="4"><span><b>{{range $i, $a := .Global}}{{if $i}} &nbsp;&nbsp;***&nbsp;&nbsp; {{end}}{{link $a.Body}}{{end}}</b></span></marquee></td></tr>{{end}}
@@ -44,7 +44,7 @@ marquee:hover span{animation-play-state:paused}
 {{if .Notice}}<table class="t" width="100%" cellspacing="1" cellpadding="6" border="0"><tr><td class="g">{{.Notice}}</td></tr></table>{{end}}
 {{if .Problem}}<table class="t" width="100%" cellspacing="1" cellpadding="6" border="0"><tr><td class="r"><b>Error:</b> {{.Problem}}</td></tr></table>{{end}}{{end}}
 
-{{define "end"}}</td></tr><tr><td bgcolor="#d4dde6" align="center" style="border-top:1px solid #23405c;padding:5px"><span class="s">The hi network. All times are UTC.</span></td></tr></table></center></body></html>{{end}}
+{{define "end"}}</td></tr><tr><td data-nosnippet bgcolor="#d4dde6" align="center" style="border-top:1px solid #23405c;padding:5px"><span class="s">The hi network. All times are UTC.</span></td></tr></table></center></body></html>{{end}}
 
 {{define "table"}}<table class="t" width="100%" cellspacing="1" cellpadding="5" border="0">{{end}}
 {{define "csrf"}}<input type="hidden" name="csrf" value="{{.CSRF}}">{{end}}
@@ -71,7 +71,7 @@ marquee:hover span{animation-play-state:paused}
 {{template "table"}}<tr><td class="h" colspan="4">My domains</td></tr><tr><th>Domain</th><th>Registered</th><th>Status</th><th>Action</th></tr>
 {{range .D.Domains}}<tr><td class="a"><a href="hi://{{.Name}}/"><b>{{.Name}}</b></a></td><td class="b">{{date .Created}}</td><td class="a">{{template "state" .}}</td><td class="b">{{if not .Suspended}}{{button $c "/release" "Release" "domain" .Name}}{{end}}&nbsp;</td></tr>
 {{else}}<tr><td class="a" colspan="4">You have no domains yet.</td></tr>{{end}}
-<tr><td class="b" colspan="4"><form method="post" action="/claim">{{template "csrf" .}}Claim a domain: <input class="x" type="text" name="domain" size="24"> <input class="btn" type="submit" value="Claim"> <span class="s">For example hello.hi. Use .hi, .wd or .qqq; up to {{.D.Max}} each.</span></form></td></tr></table>
+<tr><td class="b" colspan="4"><form method="post" action="/claim">{{template "csrf" .}}Claim a domain: <input class="x" type="text" name="domain" size="24"> <input class="btn" type="submit" value="Claim"> <span class="s">For example hello.hi. Use {{tlds}}; up to {{.D.Max}} each.</span></form></td></tr></table>
 {{template "table"}}<tr><td class="h" colspan="4">Linked proxy apps</td></tr><tr><th>App</th><th>Linked</th><th>Status</th><th>Action</th></tr>
 {{range .D.Devices}}<tr><td class="a"><b>{{.Name}}</b></td><td class="b">{{date .Created}}</td><td class="a">{{if .Online}}<span class="on">connected</span>{{else}}<span class="off">last seen {{date .Seen}}</span>{{end}}</td><td class="b">{{button $c "/unlink" "Unlink" "id" .ID}}</td></tr>
 {{else}}<tr><td class="a" colspan="4">No proxy app is linked.</td></tr>{{end}}
@@ -137,7 +137,7 @@ marquee:hover span{animation-play-state:paused}
 <tr><td class="b" colspan="4"><form method="post" action="/announce"><input type="hidden" name="csrf" value="{{.CSRF}}"><input type="hidden" name="scope" value="{{.Scope}}"><input class="x" type="text" name="body" size="70" maxlength="300"> <input class="btn" type="submit" value="Announce"></form></td></tr>{{end}}
 
 {{define "panel"}}{{template "top" .}}
-{{if .User.Admin}}{{template "table"}}<tr><td class="h" colspan="4">Global announcements - shown on forum.hi, whois.hi and accounts.hi</td></tr>{{template "announce" (dict "CSRF" .CSRF "L" .Global "Scope" "global")}}</table>{{end}}
+{{if .User.Admin}}{{template "table"}}<tr><td class="h" colspan="4">Global announcements - shown on forum.hi, whois.hi, accounts.hi and search.hi</td></tr>{{template "announce" (dict "CSRF" .CSRF "L" .Global "Scope" "global")}}</table>{{end}}
 {{template "table"}}<tr><td class="h" colspan="4">Forum announcements - shown on forum.hi only</td></tr>{{template "announce" (dict "CSRF" .CSRF "L" .Forum "Scope" "forum")}}</table>
 <p class="s">Up to {{.D}} of each kind, 300 characters long. They scroll at the top of every page.</p>
 {{if .User.Admin}}<form method="post" action="/boards">{{template "csrf" .}}{{template "table"}}<tr><td class="h" colspan="2">Add a board</td></tr>
@@ -150,6 +150,8 @@ marquee:hover span{animation-play-state:paused}
 {{range .D.Domains}}<tr><td class="a"><a href="hi://{{.Name}}/"><b>{{.Name}}</b></a></td><td class="b">{{.Owner}}</td><td class="a">{{template "state" .}}</td><td class="b">{{if .Suspended}}{{button $c "/admin/domain" "Restore" "domain" .Name "do" "restore"}}{{else}}{{button $c "/admin/domain" "Suspend" "domain" .Name "do" "suspend"}}{{end}} {{button $c "/admin/domain" "Delete" "domain" .Name "do" "delete"}}
 <form class="one" method="post" action="/admin/domain"><input type="hidden" name="csrf" value="{{$c}}"><input type="hidden" name="domain" value="{{.Name}}"><input type="hidden" name="do" value="assign"> to: <input class="x" type="text" name="owner" size="12"> <input class="btn" type="submit" value="Transfer"></form></td></tr>{{else}}<tr><td class="a" colspan="4">None.</td></tr>{{end}}
 <tr><td class="g" colspan="4"><form method="post" action="/admin/domain">{{template "csrf" .}}<input type="hidden" name="do" value="assign">Assign domain <input class="x" type="text" name="domain" size="18"> to user <input class="x" type="text" name="owner" size="14"> <input class="btn" type="submit" value="Assign"> <span class="s">Works for reserved names too.</span></form></td></tr></table>
+{{template "table"}}<tr><td class="h">Domain endings</td></tr><tr><td class="a">{{range .D.TLDs}}<b>.{{.}}</b>{{if ne . "hi"}} {{button $c "/admin/tld" "Remove" "tld" . "do" "remove"}}{{end}} &nbsp; {{end}}</td></tr>
+<tr><td class="b"><form method="post" action="/admin/tld">{{template "csrf" .}}<input type="hidden" name="do" value="add">New ending: <input class="x" type="text" name="tld" size="10" maxlength="17"> <input class="btn" type="submit" value="Add"> <span class="s">Browsers pick it up within the hour or when restarted. Real internet endings such as .com are refused. An ending can be removed once no domain uses it.</span></form></td></tr></table>
 {{template "table"}}<tr><td class="h" colspan="4">Users</td></tr><tr><th>User</th><th>Rank</th><th>Joined</th><th>Actions</th></tr>
 {{range .D.Users}}<tr><td class="a"><b>{{.Username}}</b>{{if .Banned}} <span class="sus">banned</span>{{end}}</td><td class="b">{{if eq .Role "mod"}}moderator{{else}}{{.Role}}{{end}}</td><td class="a"><span class="s">{{date .Created}}</span></td><td class="b">{{if ne .Role "admin"}}{{if eq .Role "mod"}}{{button $c "/admin/user" "Remove moderator" "id" .ID "do" "unmod"}}{{else}}{{button $c "/admin/user" "Make moderator" "id" .ID "do" "mod"}}{{end}} {{if .Banned}}{{button $c "/admin/user" "Unban" "id" .ID "do" "unban"}}{{else}}{{button $c "/admin/user" "Ban" "id" .ID "do" "ban"}}{{end}} {{button $c "/admin/user" "Reset password" "id" .ID "do" "reset"}}{{end}}&nbsp;</td></tr>{{end}}</table>
 {{template "table"}}<tr><td class="h" colspan="3">Log</td></tr><tr><th width="130">Date</th><th width="110">Who</th><th>What</th></tr>{{range .D.Log}}<tr><td class="a"><span class="s">{{date .At}}</span></td><td class="b">{{.Actor}}</td><td class="a">{{.Action}}</td></tr>{{else}}<tr><td class="a" colspan="3">Nothing yet.</td></tr>{{end}}</table>{{template "end" .}}{{end}}
