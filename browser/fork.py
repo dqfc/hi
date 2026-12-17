@@ -170,6 +170,20 @@ def platform():
           '    return !scheme.EqualsLiteral("http") &&\n           !scheme.EqualsLiteral("hi") &&\n'))
 
 
+def addressbar():
+    """Open hi names typed without a scheme as hi://, not http://."""
+    path = os.path.join(PM, "base", "content", "urlbarBindings.xml")
+    line = '            url = Services.io.getProtocolHandler("hi").wrappedJSObject.typed(url);\n'
+    with open(path, encoding="utf-8", newline="") as f:
+        s = f.read()
+    if line not in s:
+        s, n = re.subn(r"(          function continueOperation\(\)\n          \{\n)", lambda m: m.group(1) + line, s)
+        if n != 1:
+            sys.exit("urlbarBindings.xml: continueOperation not found")
+        with open(path, "w", encoding="utf-8", newline="") as f:
+            f.write(s)
+
+
 def version():
     """Name packages and the About box after our own version. The internal version
     stays Pale Moon's, because add-ons and the update check depend on it."""
@@ -250,5 +264,6 @@ version()
 search()
 windows()
 platform()
+addressbar()
 protocol()
 print("%s is now %s" % (SRC, NAME))

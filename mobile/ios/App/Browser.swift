@@ -139,12 +139,14 @@ final class Browser: UIViewController, UITextFieldDelegate, WKNavigationDelegate
         }
         let rest = scheme ? String(text[text.range(of: "://")!.upperBound...]) : text
         let host = URL(string: "http://" + rest)?.host
-        if scheme && !has("^hi:") { return load(hi.isHiHost(host) ? "http://" + rest : text) }
+        let ordinary = scheme && !has("^hi:")
+        if ordinary && !(has("^http:") && hi.mayBeHiHost(host)) { return load(hi.isHiHost(host) ? "http://" + rest : text) }
         if hi.isHiHost(host) { return load("http://" + rest) }
         // Perhaps an ending that was added since the list was fetched.
         hi.refresh { changed in
             if changed, let p = self.proxy { self.use(self.hi.matching(p)) }
             if self.hi.isHiHost(host) { self.load("http://" + rest) }
+            else if ordinary { self.load(text) }
             else if !scheme { self.load("https://" + rest) }
             else { self.say("\(host ?? rest) is not a hi address.") }
         }

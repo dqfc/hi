@@ -39,6 +39,13 @@ final class Hi {
         return tlds.contains(String(parts.last!))
     }
 
+    /// Whether a name's ending is unknown, so that it may be a new ending of hi.
+    func mayBeHiHost(_ host: String?) -> Bool {
+        guard let host, !isHiHost(host), let dot = host.lastIndex(of: "."), dot > host.startIndex else { return false }
+        let t = host[host.index(after: dot)...].lowercased()
+        return t.range(of: "^[a-z][a-z0-9]{0,15}$", options: .regularExpression) != nil && !real.contains(t)
+    }
+
     /// hi://name/path, as shown to the user, for the http address the web view uses.
     func show(_ url: URL) -> String {
         url.scheme == "http" && isHiHost(url.host) ? "hi" + url.absoluteString.dropFirst(4) : url.absoluteString

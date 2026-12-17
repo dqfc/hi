@@ -118,7 +118,8 @@ public class MainActivity extends Activity {
         }
         String rest = scheme ? text.substring(text.indexOf("://") + 3) : text;
         String host = Uri.parse("http://" + rest).getHost();
-        if (scheme && !text.regionMatches(true, 0, "hi:", 0, 3)) {
+        boolean ordinary = scheme && !text.regionMatches(true, 0, "hi:", 0, 3);
+        if (ordinary && !(text.regionMatches(true, 0, "http:", 0, 5) && hi.mayBeHiHost(host))) {
             web.loadUrl(hi.isHiHost(host) ? "http://" + rest : text);
             return;
         }
@@ -132,6 +133,7 @@ public class MainActivity extends Activity {
             runOnUiThread(() -> {
                 Runnable go = () -> {
                     if (hi.isHiHost(host)) web.loadUrl("http://" + rest);
+                    else if (ordinary) web.loadUrl(text);
                     else if (!scheme) web.loadUrl("https://" + rest);
                     else Toast.makeText(this, host + " is not a hi address.", Toast.LENGTH_LONG).show();
                 };

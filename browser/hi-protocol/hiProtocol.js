@@ -45,6 +45,13 @@ function isHiHost(host) {
   return dot > 0 && gTLDs.has(host.substring(dot + 1).toLowerCase());
 }
 
+// Whether a name has an ending that nobody is known to run. It may be a hi ending
+// that was added since the list was fetched, so it is worth asking.
+function mayBeHiHost(host) {
+  let m = /^[^.].*\.([a-z][a-z0-9]{0,15})$/i.exec(host);
+  return !!m && !isHiHost(host) && !REAL_TLDS.has(m[1].toLowerCase());
+}
+
 // The hi authority. It is name-constrained to the central server's address, so
 // trusting it does not let it vouch for any other site.
 const CA_BASE64 = "@CA_BASE64@";
@@ -71,7 +78,10 @@ function withScheme(uri, scheme) {
 
 // A single service; it also installs the proxy filter and observer at startup.
 function HiProtocol() {
+  this.wrappedJSObject = this; // for the address bar
   this._lastRefresh = 0;
+  this._request = null;
+  this._waiting = [];
   this._loadTLDs();
   this._pps = Cc["@mozilla.org/network/protocol-proxy-service;1"]
                 .getService(Ci.nsIProtocolProxyService);
@@ -102,8 +112,9 @@ HiProtocol.prototype = {
   },
 
   newChannel2: function(uri, loadInfo) {
-    this._refreshTLDs(isHiURI(uri) ? REFRESH_EVERY : REFRESH_UNKNOWN);
-    if (!isHiURI(uri)) {
+    if (isHiURI(uri)) {
+      this._refreshTLDs(REFRESH_EVERY);
+    } else if (!mayBeHiHost(uri.host)) { // otherwise _ask decides
       // Never let hi://example.com fall through to the ordinary web.
       throw Components.Exception("not a hi domain", Cr.NS_ERROR_UNKNOWN_HOST);
     }
@@ -151,9 +162,35 @@ HiProtocol.prototype = {
         this._refreshTLDs(0);
         break;
       case "http-on-modify-request":
-        this._present(subject.QueryInterface(Ci.nsIChannel));
+        this._ask(subject.QueryInterface(Ci.nsIHttpChannel));
+        this._present(subject);
         break;
     }
+  },
+
+  // What to open for text typed into the address bar: hi names get hi://.
+  typed: function(text) {
+    let m = /^\s*(?:http:\/\/)?([a-z0-9-]+(?:\.[a-z0-9-]+)+)(?::80)?((?:[\/?#].*)?)$/i.exec(text);
+    return m && isHiHost(m[1]) ? "hi://" + m[1] + m[2].trim() : text;
+  },
+
+  // Hold a request for a name with an unknown ending, before it connects anywhere,
+  // until the central server has said whether the ending is one of its own.
+  _ask: function(channel) {
+    let uri = channel.URI;
+    if (!uri.schemeIs("http") || !mayBeHiHost(uri.host)) {
+      return;
+    }
+    channel.suspend();
+    this._refreshTLDs(REFRESH_UNKNOWN, () => {
+      if (isHiHost(uri.host)) {
+        channel.redirectTo(uri); // again, now through the proxy filter
+      } else if (channel.originalURI.schemeIs("hi")) {
+        // "Unknown host" would make the browser try http://www. and the name.
+        channel.cancel(Cr.NS_ERROR_CONNECTION_REFUSED);
+      }
+      channel.resume();
+    });
   },
 
   // nsIChannelEventSink, a global one. It runs before a page's own cross-origin
@@ -178,18 +215,35 @@ HiProtocol.prototype = {
   },
 
   // Fetch the list of endings from the central server, at most once per maxAge
-  // milliseconds. The last good list is kept in the preferences.
-  _refreshTLDs: function(maxAge) {
+  // milliseconds, and then call done. The last good list is kept in the preferences.
+  _refreshTLDs: function(maxAge, done) {
+    if (done) {
+      this._waiting.push(done);
+    }
+    if (this._request) {
+      return;
+    }
+    let finish = () => {
+      this._request = null;
+      for (let f of this._waiting.splice(0)) {
+        try {
+          f();
+        } catch (e) {
+          Cu.reportError(e);
+        }
+      }
+    };
     let now = Date.now();
     if (maxAge && Math.abs(now - this._lastRefresh) < maxAge) {
+      finish();
       return;
     }
     this._lastRefresh = now;
     try {
-      let xhr = Cc["@mozilla.org/xmlextras/xmlhttprequest;1"].createInstance(Ci.nsIXMLHttpRequest);
+      let xhr = this._request = Cc["@mozilla.org/xmlextras/xmlhttprequest;1"].createInstance(Ci.nsIXMLHttpRequest);
       xhr.mozBackgroundRequest = true; // no dialogs
       xhr.open("GET", "https://" + this._host + ":" + this._port + "/_hi/tlds", true);
-      xhr.timeout = 15000;
+      xhr.timeout = 8000; // pages may be waiting
       xhr.responseType = "json";
       xhr.channel.loadFlags |= Ci.nsIRequest.LOAD_BYPASS_CACHE | Ci.nsIRequest.LOAD_ANONYMOUS;
       xhr.onload = () => {
@@ -199,8 +253,10 @@ HiProtocol.prototype = {
           this._loadTLDs();
         }
       };
+      xhr.onloadend = finish;
       xhr.send(null);
     } catch (e) {
+      finish();
       Cu.reportError("hi: could not fetch the list of endings: " + e);
     }
   },

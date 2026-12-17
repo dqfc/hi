@@ -97,6 +97,14 @@ final class Hi {
         return dot > 0 && tlds.contains(host.substring(dot + 1).toLowerCase(Locale.ROOT));
     }
 
+    /** Whether a name's ending is unknown, so that it may be a new ending of hi. */
+    boolean mayBeHiHost(String host) {
+        if (host == null || isHiHost(host)) return false;
+        int dot = host.lastIndexOf('.');
+        String t = host.substring(dot + 1).toLowerCase(Locale.ROOT);
+        return dot > 0 && t.matches("[a-z][a-z0-9]{0,15}") && !real.contains(t);
+    }
+
     /** hi://name/path, as shown to the user, for the http address the web view uses. */
     String show(String url) {
         Uri u = Uri.parse(url);
