@@ -3,6 +3,7 @@ module hi
 go 1.26.0
 
 require (
+	github.com/dlclark/regexp2 v1.12.0
 	github.com/hashicorp/yamux v0.1.2
 	github.com/yuin/goldmark v1.8.8
 	golang.org/x/crypto v0.62.0

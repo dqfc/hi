@@ -22,4 +22,26 @@ tell sites their address. The last 2000 requests are kept until you close hi hos
 A folder's index.html is its first page. A folder without one shows a list of its
 files, so only choose folders that everyone may see. Names that start with a dot,
 such as .git and .env, are never served, nor are links that lead out of the folder.
-Hosting is for plain files only: programs such as PHP do not run.
+Hosting is for plain files only: programs such as PHP do not run, and .php files are
+refused, so that nobody can read their source.
+
+.htaccess
+---------
+Works as in Apache 2.4, in every folder, and changes count at once:
+
+  Redirect, RedirectMatch, RewriteEngine, RewriteBase, RewriteCond, RewriteRule,
+  FallbackResource, DirectoryIndex, Options Indexes, IndexIgnore, ErrorDocument,
+  Header, ExpiresActive/ByType/Default, AddType, ForceType, AddCharset,
+  AddDefaultCharset, AddEncoding, AuthType Basic with AuthName and AuthUserFile,
+  Require, RequireAll/Any/None, Order, Allow, Deny, Satisfy, <Files>, <FilesMatch>,
+  <Limit>, <LimitExcept>, <IfModule>, <IfDefine>, <IfVersion>.
+
+- A folder with an unknown or wrong line answers 500, and the log shows the line.
+  Lines that are only unnecessary here, such as php_value, are skipped with a note
+  in the log.
+- Addresses of visitors from the hi network are unknown. "Require ip", "Require
+  local" and "Allow from 1.2.3.4" never let them in, and "Deny from 1.2.3.4" does
+  not stop them. Use a password or "Require all denied" to protect something.
+- For visitors of a hi domain %{HTTPS} is "on"; on this computer it is "off".
+- AuthUserFile is a full path, or starts from the folder of the site. Make the file
+  with htpasswd -B; MD5 and SHA passwords work too.

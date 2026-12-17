@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"net/http"
 	"net/url"
+	"slices"
 	"sort"
 	"strings"
 	"unicode/utf8"
@@ -91,6 +92,10 @@ type response struct {
 	size     int64
 	replaced bool
 	reason   string // why a file could not be opened, for the log
+	user     string // who logged in
+
+	settings       *section // of .htaccess, for its headers
+	page, pageType string   // the page of ErrorDocument, if there is one
 }
 
 func (w *response) WriteHeader(status int) {
@@ -98,19 +103,63 @@ func (w *response) WriteHeader(status int) {
 		return
 	}
 	w.status = status
+	w.addHeaders()
 	if status < 300 || status == http.StatusNotModified {
 		w.ResponseWriter.WriteHeader(status)
 		return
 	}
 	w.replaced = true
-	page := errorPage(status)
+	page, typ := w.page, w.pageType
+	if page == "" || status < 400 {
+		page, typ = errorPage(status), "text/html; charset=utf-8"
+	}
 	h := w.Header()
-	h.Set("Content-Type", "text/html; charset=utf-8")
+	h.Del("Content-Encoding")
+	h.Set("Content-Type", typ)
 	h.Set("Content-Length", fmt.Sprint(len(page)))
 	w.ResponseWriter.WriteHeader(status)
 	if !w.head {
 		n, _ := io.WriteString(w.ResponseWriter, page)
 		w.size = int64(n)
+	}
+}
+
+// addHeaders does what the Header lines of .htaccess say.
+func (w *response) addHeaders() {
+	if w.settings == nil {
+		return
+	}
+	h := w.Header()
+	for _, o := range w.settings.headers {
+		if w.status >= 400 && !o.always {
+			continue
+		}
+		switch strings.ToLower(o.name) {
+		case "content-length", "transfer-encoding", "connection":
+			continue // a wrong one would break the answer
+		}
+		old := h.Values(o.name)
+		switch o.op {
+		case "set":
+			h.Set(o.name, o.value)
+		case "setifempty":
+			if len(old) == 0 {
+				h.Set(o.name, o.value)
+			}
+		case "add":
+			h.Add(o.name, o.value)
+		case "unset":
+			h.Del(o.name)
+		case "append", "merge":
+			all := strings.Join(old, ", ")
+			if o.op == "merge" && slices.Contains(strings.Split(all, ", "), o.value) {
+				continue
+			}
+			if all != "" {
+				all += ", "
+			}
+			h.Set(o.name, all+o.value)
+		}
 	}
 }
 

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"net/netip"
 	"strconv"
 	"strings"
 	"sync"
@@ -63,9 +64,33 @@ func quote(s string) string {
 	return strconv.Quote(s)
 }
 
-// visitor is the address behind a request. hi-proxy connects from this computer
-// for everyone, so its requests are known by their domain. X-Forwarded-For is
-// shown in case a proxy in front sends it.
+// hostOf is the name in the address that the visitor typed.
+func hostOf(r *http.Request) string {
+	if h, _, err := net.SplitHostPort(r.Host); err == nil {
+		return h
+	}
+	return strings.Trim(r.Host, "[]")
+}
+
+// fromHi tells visitors of a domain from those on this computer. hi-proxy
+// connects from here for everyone, but keeps the domain in the request.
+func fromHi(r *http.Request) bool {
+	h := hostOf(r)
+	return h != "" && !strings.EqualFold(h, "localhost") && net.ParseIP(h) == nil
+}
+
+// clientAddr is the address that rules in .htaccess go by. It is empty for everyone
+// who comes through a proxy: they must not pass for this computer.
+func clientAddr(r *http.Request) netip.Addr {
+	if fromHi(r) || r.Header.Get("X-Forwarded-For") != "" {
+		return netip.Addr{}
+	}
+	a, _ := netip.ParseAddrPort(r.RemoteAddr)
+	return a.Addr().Unmap()
+}
+
+// visitor is who the log names. X-Forwarded-For is shown in case a proxy in front
+// sends it.
 func visitor(r *http.Request) string {
 	if f := r.Header.Get("X-Forwarded-For"); f != "" {
 		f, _, _ = strings.Cut(f, ",")
@@ -73,11 +98,7 @@ func visitor(r *http.Request) string {
 			return ip.String()
 		}
 	}
-	host := r.Host
-	if h, _, err := net.SplitHostPort(host); err == nil {
-		host = h
-	}
-	if host != "" && host != "localhost" && net.ParseIP(strings.Trim(host, "[]")) == nil {
+	if fromHi(r) {
 		return "hi-visitor"
 	}
 	h, _, _ := net.SplitHostPort(r.RemoteAddr)
@@ -87,7 +108,11 @@ func visitor(r *http.Request) string {
 // logLine is nginx's "combined" format, with the port in front, and the domain,
 // the time taken and the reason of an error behind.
 func logLine(port int, r *http.Request, w *response, start time.Time) string {
-	s := fmt.Sprintf(":%d %s - - [%s] %s %d %d %s %s host=%s %dms", port, visitor(r),
+	user := "-"
+	if w.user != "" {
+		user = strings.ReplaceAll(strings.Trim(quote(w.user), `"`), " ", "_")
+	}
+	s := fmt.Sprintf(":%d %s - %s [%s] %s %d %d %s %s host=%s %dms", port, visitor(r), user,
 		start.Format("02/Jan/2006:15:04:05 -0700"), quote(r.Method+" "+r.RequestURI+" "+r.Proto),
 		w.status, w.size, quote(r.Referer()), quote(r.UserAgent()), quote(r.Host), time.Since(start).Milliseconds())
 	if w.status >= 400 && w.reason != "" {
