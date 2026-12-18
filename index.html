@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hi — Downloads</title>
+<style>
+  :root { --green: #16a34a; --green-dark: #15803d; --ink: #1c2b2e; --muted: #5f7175; --line: #d5e0e3; --bg: #f3f7f8; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: var(--bg); }
+  main { max-width: 640px; margin: 0 auto; padding: 40px 20px 60px; }
+  h1 { margin: 0; font-size: 2.2rem; }
+  .lead { margin: 4px 0 28px; color: var(--muted); }
+  .tabs { display: flex; gap: 6px; border-bottom: 2px solid var(--line); overflow-x: auto; }
+  .tab { flex: none; padding: 10px 18px; border: 0; border-bottom: 3px solid transparent; margin-bottom: -2px;
+         background: none; font: inherit; font-weight: 600; color: var(--muted); cursor: pointer; }
+  .tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--green); }
+  .tab:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+  .panel { padding-top: 22px; }
+  .panel p { margin: 0 0 18px; color: var(--muted); }
+  .list { display: flex; flex-direction: column; gap: 12px; }
+  .dl { display: flex; align-items: center; gap: 16px; padding: 16px 22px; border-radius: 12px; text-decoration: none;
+        background: var(--green); color: #fff; box-shadow: 0 2px 0 var(--green-dark); transition: background .15s, transform .1s; }
+  .dl:hover { background: var(--green-dark); }
+  .dl:active { transform: translateY(1px); }
+  .dl:focus-visible { outline: 3px solid #86efac; outline-offset: 2px; }
+  .dl svg { flex: none; width: 26px; height: 26px; }
+  .dl .text { flex: 1; min-width: 0; }
+  .dl .os { display: block; font-size: 1.15rem; font-weight: 700; }
+  .dl .file { display: block; font-size: .85rem; opacity: .9; overflow-wrap: anywhere; }
+  .dl .size { flex: none; font-size: .85rem; font-weight: 600; opacity: .9; }
+  .dl.missing { background: #9aa9ad; box-shadow: none; }
+  .note { margin-top: -4px; padding: 0 6px; font-size: .85rem; color: var(--muted); }
+  footer { margin-top: 36px; font-size: .9rem; color: var(--muted); }
+  footer a { color: var(--green-dark); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Hi</h1>
+  <p class="lead" id="version">Download the latest release.</p>
+  <div class="tabs" role="tablist" id="tabs"></div>
+  <div id="panels"></div>
+  <footer>
+    All files come from the <a id="release" href="https://github.com/dqfc/hi/releases/latest">latest release on GitHub</a>.
+    Older versions: <a href="https://github.com/dqfc/hi/releases">all releases</a>.
+  </footer>
+</main>
+<script>
+const REPO = "dqfc/hi";
+const LATEST = `https://github.com/${REPO}/releases/latest`;
+
+// Each program, and each download of it by operating system. `match` finds the file in the release.
+const SOFTWARE = [
+  { id: "browser", name: "Browser", about: "Hi Browser opens hi:// sites, as well as the ordinary web.", items: [
+    { os: "Windows", kind: "Installer", match: /^hi-browser-.*\.win64\.installer\.exe$/ },
+    { os: "Windows", kind: "Portable .7z", match: /^hi-browser-.*\.win64\.7z$/ },
+    { os: "Linux", kind: ".deb (Ubuntu 22.04, Debian 12 or newer)", match: /^hi-browser_.*_amd64\.deb$/ },
+    { os: "Linux", kind: "Portable .tar.xz", match: /^hi-browser-.*\.linux-x86_64\.tar\.xz$/ },
+    { os: "Android", kind: "Android 7 or newer, .apk", match: /^hi-browser-.*-android\.apk$/,
+      note: "Signed with a test key: uninstall an older copy before installing." },
+    { os: "iPhone & iPad", kind: "iOS 17 or newer, unsigned .ipa", match: /^hi-browser-.*-ios-unsigned\.ipa$/,
+      note: "Sign it with your own Apple account (for example with Sideloadly or AltStore) to install it." },
+    { os: "Pale Moon add-on", kind: "Adds hi:// to an ordinary Pale Moon", match: /^hi-protocol-.*\.xpi$/ },
+  ]},
+  { id: "host", name: "Static host", about: "Serves folders on your computer as websites, each on its own port.", items: [
+    { os: "Windows", kind: "Windows 10 or newer, .zip", match: /^hi-host-.*-windows-amd64\.zip$/ },
+    { os: "Linux", kind: ".deb (needs GTK 4)", match: /^hi-host_.*_amd64\.deb$/ },
+    { os: "Linux", kind: "Portable .tar.gz", match: /^hi-host-.*-linux-amd64\.tar\.gz$/ },
+  ]},
+  { id: "proxy", name: "Proxy app", about: "Gives your sites hi domains.", items: [
+    { os: "Windows", kind: ".zip", match: /^hi-proxy-.*-windows-amd64\.zip$/ },
+    { os: "Linux", kind: ".deb", match: /^hi-proxy_.*_amd64\.deb$/ },
+    { os: "Linux", kind: "Portable .tar.gz", match: /^hi-proxy-.*-linux-amd64\.tar\.gz$/ },
+  ]},
+];
+
+const ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0-5-5m5 5 5-5M4 19h16"/></svg>';
+const tabs = document.getElementById("tabs"), panels = document.getElementById("panels");
+const buttons = {};
+
+function size(n) { return n >= 1e6 ? (n / 1e6).toFixed(1) + " MB" : Math.max(1, Math.round(n / 1e3)) + " KB"; }
+
+function select(id, focus) {
+  for (const s of SOFTWARE) {
+    const on = s.id === id;
+    const t = document.getElementById("tab-" + s.id);
+    t.setAttribute("aria-selected", on);
+    t.tabIndex = on ? 0 : -1;
+    document.getElementById("panel-" + s.id).hidden = !on;
+    if (on && focus) t.focus();
+  }
+  history.replaceState(null, "", "#" + id);
+}
+
+SOFTWARE.forEach((s, i) => {
+  const t = document.createElement("button");
+  t.className = "tab"; t.id = "tab-" + s.id; t.setAttribute("role", "tab"); t.textContent = s.name;
+  t.setAttribute("aria-controls", "panel-" + s.id);
+  t.onclick = () => select(s.id);
+  t.onkeydown = e => {
+    const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+    if (d) select(SOFTWARE[(i + d + SOFTWARE.length) % SOFTWARE.length].id, true);
+  };
+  tabs.append(t);
+
+  const p = document.createElement("section");
+  p.className = "panel"; p.id = "panel-" + s.id; p.setAttribute("role", "tabpanel");
+  p.setAttribute("aria-labelledby", t.id);
+  p.innerHTML = `<p>${s.about}</p><div class="list"></div>`;
+  const list = p.querySelector(".list");
+  s.items.forEach(item => {
+    const a = document.createElement("a");
+    a.className = "dl"; a.href = LATEST;
+    a.innerHTML = `${ICON}<span class="text"><span class="os"></span><span class="file"></span></span><span class="size"></span>`;
+    a.querySelector(".os").textContent = item.os;
+    a.querySelector(".file").textContent = item.kind;
+    list.append(a);
+    if (item.note) {
+      const n = document.createElement("div");
+      n.className = "note"; n.textContent = item.note;
+      list.append(n);
+    }
+    buttons[s.id + item.match] = { a, item };
+  });
+  panels.append(p);
+});
+
+const start = location.hash.slice(1);
+select(SOFTWARE.some(s => s.id === start) ? start : SOFTWARE[0].id);
+
+// Point each button at its file in the latest release. If GitHub cannot be asked, the buttons open the release page.
+fetch(`https://api.github.com/repos/${REPO}/releases/latest`)
+  .then(r => r.ok ? r.json() : Promise.reject(r.status))
+  .then(rel => {
+    document.getElementById("version").textContent = `Latest release: ${rel.name || rel.tag_name}`;
+    document.getElementById("release").href = rel.html_url;
+    const assets = rel.assets.filter(f => !/PRIVATE/i.test(f.name));
+    for (const { a, item } of Object.values(buttons)) {
+      const f = assets.find(f => item.match.test(f.name));
+      if (f) {
+        a.href = f.browser_download_url;
+        a.querySelector(".file").textContent = `${item.kind} · ${f.name}`;
+        a.querySelector(".size").textContent = size(f.size);
+      } else {
+        a.classList.add("missing");
+        a.querySelector(".size").textContent = "Not in this release";
+      }
+    }
+  })
+  .catch(() => {});
+</script>
+</body>
+</html>
