@@ -42,4 +42,23 @@ final class LiveTests: XCTestCase {
         browser.open("hi://search.hi/")
         try await expect("document.title", "search.hi")
     }
+
+    func testTabsHistoryAndForward() async throws {
+        continueAfterFailure = false
+        let n = browser.tabs.count
+        browser.newTab("hi://whois.hi/")
+        XCTAssertEqual(browser.tabs.count, n + 1)
+        try await expect("location.host", "whois.hi")
+        browser.open("hi://forum.hi/")
+        try await expect("location.host", "forum.hi")
+        browser.web.goBack()
+        try await expect("location.host", "whois.hi")
+        XCTAssertTrue(browser.web.canGoForward)
+        browser.web.goForward()
+        try await expect("location.host", "forum.hi")
+        XCTAssertTrue(browser.history.contains("hi://whois.hi/"))
+        XCTAssertTrue(browser.history.contains("hi://forum.hi/"))
+        browser.close(browser.current)
+        XCTAssertEqual(browser.tabs.count, n)
+    }
 }

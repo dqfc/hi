@@ -1,6 +1,7 @@
 package network.hi.browser;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
 
 import android.app.Instrumentation;
 import android.content.Intent;
@@ -55,5 +56,22 @@ public class LiveTest {
         expect("document.title", "Example Domain");
         ins.runOnMainSync(() -> a.open("hi://search.hi/"));
         expect("document.title", "search.hi");
+
+        // Tabs, forward and history.
+        int[] n = {0};
+        ins.runOnMainSync(() -> { n[0] = a.tabs.size(); a.newTab("hi://whois.hi/", true); });
+        expect("location.host", "whois.hi");
+        ins.runOnMainSync(() -> a.open("hi://forum.hi/"));
+        expect("location.host", "forum.hi");
+        ins.runOnMainSync(() -> a.web.goBack());
+        expect("location.host", "whois.hi");
+        ins.runOnMainSync(() -> a.web.goForward());
+        expect("location.host", "forum.hi");
+        boolean[] ok = {false};
+        ins.runOnMainSync(() -> {
+            ok[0] = a.tabs.size() == n[0] + 1 && a.history.contains("hi://whois.hi/") && a.history.contains("hi://forum.hi/");
+            a.close(a.current);
+        });
+        assertTrue("a new tab, and both pages in history", ok[0]);
     }
 }
