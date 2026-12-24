@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<app version="1">
+	<name>hi-wii</name>
+	<coder>hi</coder>
+	<version>1.0</version>
+	<short_description>Web sites on the hi network, from your Wii</short_description>
+	<long_description>Runs hi-host and hi-proxy on the Wii, with an FTP server for the files and a dashboard in the browser to control everything.
+
+The TV shows the address of the dashboard, the first password and who visits.</long_description>
+</app>

@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wii</title>
+<link rel="icon" href="data:,">
+<style>
+:root { --bg: #eef1f4; --card: #fff; --text: #22282e; --soft: #66717c; --line: #dbe1e6; --main: #0b7fab; --main-text: #fff; --good: #1c8a4a; --bad: #c0392b; --warn: #a86a00; --field: #fff; }
+@media (prefers-color-scheme: dark) { :root { --bg: #14181c; --card: #1d2328; --text: #e4e9ed; --soft: #96a2ad; --line: #313a42; --main: #35a7d4; --main-text: #08161d; --good: #55c585; --bad: #ef7a6c; --warn: #e2aa4a; --field: #14181c; } }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif; }
+header { background: var(--card); border-bottom: 1px solid var(--line); }
+.wide { max-width: 1000px; margin: 0 auto; padding: 0 16px; }
+.top { display: flex; align-items: center; flex-wrap: wrap; padding: 14px 0 6px; }
+h1 { font-size: 20px; margin: 0 auto 0 0; }
+h2 { font-size: 17px; margin: 0 0 4px; }
+nav { display: flex; overflow-x: auto; }
+nav a { padding: 8px 2px; margin-right: 22px; color: var(--soft); text-decoration: none; border-bottom: 3px solid transparent; white-space: nowrap; }
+nav a.on { color: var(--text); border-color: var(--main); }
+main.wide { padding: 18px 16px 60px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px; margin-bottom: 16px; }
+.head { display: flex; align-items: center; flex-wrap: wrap; margin-bottom: 6px; }
+.head > :first-child { margin-right: auto; }
+p { margin: 6px 0; }
+.soft { color: var(--soft); }
+.good { color: var(--good); } .bad { color: var(--bad); } .warn { color: var(--warn); }
+a { color: var(--main); }
+button, .button { font: inherit; padding: 5px 12px; border: 1px solid var(--line); border-radius: 7px; background: var(--card); color: var(--text); cursor: pointer; margin: 2px 0 2px 6px; }
+button:hover, .button:hover { border-color: var(--main); }
+button.main { background: var(--main); border-color: var(--main); color: var(--main-text); }
+button:disabled { opacity: .5; cursor: default; }
+button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px solid var(--main); outline-offset: 1px; }
+input[type=text], input[type=password], input[type=number], select, textarea { font: inherit; padding: 5px 9px; border: 1px solid var(--line); border-radius: 7px; background: var(--field); color: var(--text); max-width: 100%; }
+label { display: inline-block; }
+.row { display: flex; align-items: center; flex-wrap: wrap; margin: 8px -4px; }
+.row > * { margin: 3px 4px; }
+.row .grow { flex: 1 1 200px; min-width: 0; }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; }
+td, th { padding: 7px 10px 7px 0; border-top: 1px solid var(--line); text-align: left; vertical-align: middle; }
+th { color: var(--soft); font-weight: normal; border-top: 0; font-size: 13px; }
+td.act { text-align: right; white-space: nowrap; padding-right: 0; }
+@media (max-width: 760px) { td.act { white-space: normal; min-width: 130px; } }
+td.num { text-align: right; white-space: nowrap; color: var(--soft); }
+.name { word-break: break-word; }
+.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); grid-gap: 12px; }
+.facts div { border-left: 3px solid var(--line); padding-left: 10px; }
+.facts b { display: block; font-weight: 600; word-break: break-word; }
+.facts span { color: var(--soft); font-size: 13px; }
+.code { font: 600 30px/1.3 ui-monospace, Consolas, monospace; letter-spacing: 3px; user-select: all; }
+#log { font: 12.5px/1.5 ui-monospace, Consolas, monospace; white-space: pre-wrap; word-break: break-all; height: 60vh; overflow-y: auto; margin: 0; padding: 10px; background: var(--field); border: 1px solid var(--line); border-radius: 7px; }
+#note { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); max-width: 90%; background: var(--text); color: var(--bg); padding: 9px 16px; border-radius: 8px; z-index: 9; }
+#login { max-width: 360px; margin: 12vh auto; }
+#drop.over { outline: 3px dashed var(--main); outline-offset: -3px; }
+textarea { width: 100%; height: 55vh; font: 13px/1.5 ui-monospace, Consolas, monospace; tab-size: 4; }
+progress { width: 100%; }
+.crumbs a { text-decoration: none; }
+</style>
+</head>
+<body>
+<div id="note" role="status" hidden></div>
+<form id="login" class="card" hidden>
+	<h1 id="who">Wii</h1>
+	<p>Enter the password of the dashboard. If nobody has used it yet, it is on the TV.</p>
+	<div class="row"><input id="password" type="password" class="grow" autocomplete="current-password" aria-label="Password"><button class="main">Log in</button></div>
+	<p id="wrong" class="bad" role="alert"></p>
+</form>
+<div id="app" hidden>
+<header><div class="wide">
+	<div class="top"><h1 id="device">Wii</h1><span id="online" class="soft"></span><button id="logout">Log out</button></div>
+	<nav id="tabs"><a href="#home">Overview</a><a href="#proxy">Domains</a><a href="#sites">Sites</a><a href="#files">Files</a><a href="#log">Log</a><a href="#settings">Settings</a></nav>
+</div></header>
+<main class="wide">
+
+<section id="home">
+	<div class="card">
+		<div class="facts">
+			<div><b id="f-proxy"></b><span>hi-proxy</span></div>
+			<div><b id="f-host"></b><span>hi-host</span></div>
+			<div><b id="f-ftp"></b><span>FTP</span></div>
+			<div><b id="f-up"></b><span>running for</span></div>
+			<div><b id="f-req"></b><span>requests answered</span></div>
+			<div><b id="f-bytes"></b><span>sent</span></div>
+			<div><b id="f-card"></b><span>free on the card</span></div>
+			<div><b id="f-mem"></b><span>memory free</span></div>
+		</div>
+	</div>
+	<div class="card">
+		<h2>Where to find this Wii</h2>
+		<table><tbody id="where"></tbody></table>
+	</div>
+	<div class="card">
+		<div class="head"><h2>Latest visitors</h2><a href="#log">All of the log</a></div>
+		<pre id="latest" class="soft" style="white-space:pre-wrap;word-break:break-all;font-size:12.5px;margin:0"></pre>
+	</div>
+</section>
+
+<section id="proxy">
+	<div class="card">
+		<div class="head"><h2>hi-proxy</h2><button id="proxy-on"></button></div>
+		<p id="proxy-state"></p>
+		<div id="unlinked">
+			<p>Link this Wii to your hi account to claim domains. No password is typed here.</p>
+			<button id="link" class="main" style="margin-left:0">Link to my hi account</button>
+			<p id="link-problem" class="bad"></p>
+		</div>
+		<div id="linking">
+			<p>Open <a id="link-url" target="_blank" rel="noreferrer"></a> in the hi browser, log in and enter this code:</p>
+			<p class="code" id="link-code"></p>
+			<p class="soft">This page goes on by itself. The code is good for ten minutes. <button id="link-cancel">Cancel</button></p>
+		</div>
+		<div id="linked"><p>Linked to <b id="username"></b>. <button id="unlink">Unlink</button></p></div>
+	</div>
+	<div class="card">
+		<div class="head"><h2>This dashboard on the hi network</h2><span><button id="public"></button><button id="rename">New random name</button></span></div>
+		<p id="dash-state"></p>
+		<p class="soft">Whoever knows the name still needs the password. The people who run the central server can read what passes through it, so turn this off if you only need the dashboard at home.</p>
+	</div>
+	<div class="card" id="domains">
+		<h2>Domains</h2>
+		<div class="scroll"><table><thead><tr><th>Domain</th><th>Goes to</th><th>State</th><th></th></tr></thead><tbody id="forwards"></tbody></table></div>
+		<form id="forward" class="row">
+			<input type="text" id="f-domain" class="grow" placeholder="mysite.hi" aria-label="Domain" autocapitalize="none">
+			<label>to <select id="f-port" aria-label="Site"></select></label>
+			<button type="button" id="check">Is it free?</button><button class="main">Claim and add</button>
+		</form>
+		<p id="answer" role="status"></p>
+	</div>
+</section>
+
+<section id="sites">
+	<div class="card">
+		<div class="head"><h2>hi-host</h2><button id="host-on"></button></div>
+		<p class="soft">Each site is a folder of the card on a port of its own. Give it a domain under Domains to show it on the hi network.</p>
+		<div class="scroll"><table><thead><tr><th>Folder</th><th>Port</th><th>State</th><th>Home network</th><th></th></tr></thead><tbody id="site-list"></tbody></table></div>
+		<form id="site" class="row">
+			<input type="text" id="s-dir" class="grow" placeholder="/hi/mysite" aria-label="Folder">
+			<label>Port <input type="number" id="s-port" min="1" max="65535" style="width:90px"></label>
+			<button class="main">Add site</button>
+		</form>
+		<p class="soft">The folder is made if it does not exist. “Scripts” lets <code>.jshtml</code> pages run JavaScript on the Wii; turn it on only for files you trust.</p>
+	</div>
+</section>
+
+<section id="files">
+	<div class="card" id="drop">
+		<div class="head"><div class="crumbs name" id="crumbs"></div><span><button id="new-folder">New folder</button><button id="new-file">New file</button><button id="upload" class="main">Upload</button><input type="file" id="picker" multiple hidden></span></div>
+		<div id="sending" hidden><p id="sending-name"></p><progress id="sending-bar" max="1"></progress></div>
+		<div class="scroll"><table><tbody id="file-list"></tbody></table></div>
+		<p class="soft" id="file-note"></p>
+	</div>
+	<div class="card" id="editor" hidden>
+		<div class="head"><h2 id="edit-name" class="name"></h2><span><button id="edit-close">Close</button><button id="edit-save" class="main">Save</button></span></div>
+		<textarea id="edit-text" spellcheck="false" aria-label="Text of the file"></textarea>
+	</div>
+	<div class="card">
+		<div class="head"><h2>FTP</h2><button id="ftp-on"></button></div>
+		<p id="ftp-state"></p>
+		<p class="soft">FTP is not encrypted, so it only works in the home network.</p>
+		<label><input type="checkbox" id="whole"> FTP and this page may change the whole card, not only the folder <code>/hi</code></label>
+	</div>
+</section>
+
+<section id="log-tab">
+	<div class="card">
+		<div class="row"><input type="text" id="filter" class="grow" placeholder="Show only lines with this text" aria-label="Filter"><label><input type="checkbox" id="follow" checked> Follow</label><button id="log-clear">Clear</button></div>
+		<pre id="log" tabindex="0"></pre>
+	</div>
+</section>
+
+<section id="settings">
+	<form class="card" id="general">
+		<h2>Settings</h2>
+		<table><tbody>
+			<tr><td>Name of this Wii</td><td><input type="text" id="g-device" maxlength="30"></td></tr>
+			<tr><td>Time zone</td><td><select id="g-zone"></select> <button type="button" id="g-here">Same as here</button></td></tr>
+			<tr><td>Time server</td><td><input type="text" id="g-ntp"></td></tr>
+			<tr><td>Turn the TV picture off after</td><td><input type="number" id="g-screen" min="0" max="1440" style="width:90px"> minutes (0: never)</td></tr>
+			<tr><td>Port of the dashboard</td><td><input type="number" id="g-web" min="1" max="65535" style="width:90px"></td></tr>
+			<tr><td>Port of FTP</td><td><input type="number" id="g-ftp" min="1" max="65535" style="width:90px"></td></tr>
+			<tr><td>Restart once a week at night</td><td><input type="checkbox" id="g-weekly" aria-label="Restart once a week at night"></td></tr>
+		</tbody></table>
+		<button class="main" style="margin-left:0">Save</button>
+	</form>
+	<form class="card" id="pw">
+		<h2>Password</h2>
+		<p class="soft">For the dashboard and FTP. A new one logs out every other browser.</p>
+		<div class="row"><input type="password" id="pw-old" class="grow" placeholder="Old password" autocomplete="current-password" aria-label="Old password"><input type="password" id="pw-new" class="grow" placeholder="New password (8 or more)" autocomplete="new-password" aria-label="New password"><button class="main">Change</button></div>
+	</form>
+	<form class="card" id="srv">
+		<h2>Central server</h2>
+		<p class="soft">Only change this if you run a hi network of your own. The Wii has to be linked again afterwards.</p>
+		<div class="row"><input type="text" id="srv-name" class="grow" aria-label="Central server"><button>Change</button></div>
+	</form>
+	<div class="card">
+		<div class="head"><h2>Restart</h2><span><button id="restart">Restart the program</button><button id="reboot">Leave to the Wii menu</button></span></div>
+		<p class="soft" id="version"></p>
+	</div>
+</section>
+</main></div>
+<script>
+"use strict";
+var S = null, tab = "home", dir = "/hi", files = [], logNext = 0, busy = {}, editing = null, filled = false;
+function $(id) { return document.getElementById(id); }
+function el(name, text, props) {
+	var e = document.createElement(name);
+	if (text !== undefined && text !== null) e.textContent = text;
+	if (props) Object.keys(props).forEach(function (k) { if (k in e) e[k] = props[k]; else e.setAttribute(k, props[k]); });
+	return e;
+}
+function put(e, text) { if (e.textContent !== text) e.textContent = text; }
+function button(text, f, cls) { return el("button", text, { type: "button", onclick: f, className: cls || "" }); }
+var noteTimer;
+function note(text) { put($("note"), text); $("note").hidden = false; clearTimeout(noteTimer); noteTimer = setTimeout(function () { $("note").hidden = true; }, 6000); }
+function size(n) { var u = ["bytes", "KB", "MB", "GB", "TB"], i = 0; while (n >= 1000 && i < 4) { n /= 1024; i++; } return (i ? n.toFixed(n < 10 ? 1 : 0) : n) + " " + u[i]; }
+function span(s) { var d = Math.floor(s / 86400), h = Math.floor(s / 3600) % 24, m = Math.floor(s / 60) % 60; return d ? d + " d " + h + " h" : h ? h + " h " + m + " min" : m + " min"; }
+
+function api(path, options) {
+	options = options || {};
+	options.headers = Object.assign({ "X-Hi": "1" }, options.headers);
+	options.credentials = "same-origin";
+	return fetch("/api/" + path, options).then(function (r) {
+		if (r.status === 401) { show(false); throw new Error("Log in first."); }
+		return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || "The Wii answered " + r.status + "."); return j; });
+	});
+}
+function act(cmd, args) { // tells the Wii to do something, and shows the result
+	return api("do", { method: "POST", body: JSON.stringify(Object.assign({ cmd: cmd }, args)) })
+		.then(function (j) { refresh(); return j; }, function (e) { note(e.message); refresh(); throw e; });
+}
+function quietly(p) { p.catch(function () {}); }
+function doing(b, p) { b.disabled = true; var free = function () { b.disabled = false; }; p.then(free, free); return p; }
+function on(id, f) { $(id).addEventListener("click", function () { var p = f(); if (p) quietly(doing($(id), p)); }); }
+function form(id, f) { $(id).addEventListener("submit", function (e) { e.preventDefault(); var b = $(id).querySelector("button:not([type=button])"), p = f(); if (p) quietly(doing(b, p)); }); }
+
+function show(yes) {
+	$("app").hidden = !yes;
+	$("login").hidden = yes;
+	if (!yes) { S = null; filled = false; if (document.activeElement !== $("password")) $("password").focus(); }
+}
+
+// ---- drawing ----
+
+function rows(body, list, key, make) { // keeps rows that did not change, so that nothing jumps under the mouse
+	var text = JSON.stringify(list);
+	if (body.shown === text) return;
+	body.shown = text;
+	body.textContent = "";
+	list.forEach(function (x) { body.appendChild(make(x)); });
+}
+function tr() { var r = el("tr"); for (var i = 0; i < arguments.length; i++) { var c = arguments[i]; if (!(c instanceof Node) || c.nodeName !== "TD") { var t = el("td"); if (c instanceof Node) t.appendChild(c); else t.textContent = c; c = t; } r.appendChild(c); } return r; }
+function acts() { var t = el("td", null, { className: "act" }); for (var i = 0; i < arguments.length; i++) if (arguments[i]) t.appendChild(arguments[i]); return t; }
+function link(url, text) { return el("a", text || url, { href: url, target: "_blank", rel: "noreferrer" }); }
+function local(port) { return "http://" + S.lan + (port === 80 ? "" : ":" + port) + "/"; }
+
+function draw() {
+	var s = S, p = s.proxy;
+	document.title = s.device;
+	put($("device"), s.device);
+	put($("online"), !p.on ? "hi-proxy is off" : p.connected ? "on the hi network" : p.username ? p.status : "not linked to a hi account");
+	$("online").className = p.connected ? "good" : "soft";
+	put($("f-proxy"), !p.on ? "off" : p.connected ? "connected" : p.username ? "not connected" : "not linked");
+	put($("f-host"), !s.host.on ? "off" : s.host.sites.filter(function (x) { return x.running; }).length + " running");
+	put($("f-ftp"), !s.ftp.on ? "off" : s.ftp.sessions ? s.ftp.sessions + " connected" : "ready");
+	put($("f-up"), span(s.uptime));
+	put($("f-req"), String(s.requests)); put($("f-bytes"), size(s.bytes));
+	put($("f-card"), s.card_total ? size(s.card_free) + " of " + size(s.card_total) : "unknown"); put($("f-mem"), s.memory ? size(s.memory) : "unknown");
+
+	var where = [["Dashboard at home", local(s.web_port), 1]];
+	if (s.dash.public) where.push(["Dashboard on the hi network", "hi://" + s.dash.domain + "/", s.dash.online, s.dash.reason]);
+	if (s.ftp.on) where.push(["FTP", "ftp://" + s.lan + (s.ftp.port === 21 ? "" : ":" + s.ftp.port) + "/", 1]);
+	s.host.sites.forEach(function (x) { if (x.running && x.lan) where.push([x.dir, local(x.port), 1]); });
+	p.forwards.forEach(function (f) { if (!f.paused) where.push(["Port " + f.port, "hi://" + f.domain + "/", f.online, f.reason]); });
+	rows($("where"), where, 0, function (w) { return tr(el("td", w[0], { className: "soft" }), link(w[1]), w[2] ? "" : w[3] || "not online yet"); });
+
+	put($("proxy-on"), p.on ? "Turn off" : "Turn on");
+	put($("proxy-state"), p.on ? "It is " + p.status + "." : "It is turned off. Your domains stay yours.");
+	$("unlinked").hidden = !!p.username || !!p.code; $("linking").hidden = !p.code; $("linked").hidden = !p.username;
+	put($("link-problem"), p.problem || ""); put($("link-code"), p.code || ""); put($("link-url"), p.url || ""); $("link-url").href = p.url || "#";
+	put($("username"), p.username); $("domains").hidden = !p.username;
+	put($("public"), s.dash.public ? "Turn off" : "Turn on");
+	var d = $("dash-state"); d.textContent = "";
+	if (s.dash.public) { d.appendChild(link("hi://" + s.dash.domain + "/")); d.appendChild(document.createTextNode(s.dash.online ? " is online." : p.username ? " " + (s.dash.reason || "will be online in a moment") + "." : " will be claimed as soon as this Wii is linked.")); }
+	else d.textContent = "It is only reachable in the home network.";
+	rows($("forwards"), p.forwards, 0, function (f) {
+		var st = f.paused ? el("span", "paused", { className: "soft" }) : f.online ? el("span", "online", { className: "good" }) : el("span", f.reason || (p.connected ? "in a moment" : "not connected"), { className: "warn" });
+		var site = s.host.sites.filter(function (x) { return x.port === f.port; })[0];
+		return tr(link("hi://" + f.domain + "/", f.domain), site ? site.dir : f.port === s.web_port ? "the dashboard" : "port " + f.port + " (no site)", st, acts(
+			button(f.paused ? "Resume" : "Pause", function () { quietly(doing(this, act("forward_pause", { domain: f.domain, on: f.paused }))); }),
+			button("Remove", function () { if (confirm("Stop showing " + f.domain + "? It stays yours.")) quietly(doing(this, act("forward_remove", { domain: f.domain }))); }),
+			button("Give up", function () { if (confirm("Give up " + f.domain + "? Anybody can claim it then.")) quietly(doing(this, act("forward_remove", { domain: f.domain, release: true }))); })));
+	});
+	var chosen = $("f-port").value;
+	rows($("f-port"), s.host.sites.map(function (x) { return [x.port, x.dir]; }), 0, function (x) { return el("option", x[1] + " (port " + x[0] + ")", { value: String(x[0]) }); });
+	if (chosen) $("f-port").value = chosen;
+	if ($("f-port").selectedIndex < 0) $("f-port").selectedIndex = 0;
+
+	put($("host-on"), s.host.on ? "Turn all off" : "Turn on");
+	rows($("site-list"), [s.host.sites, s.lan].concat([]) && s.host.sites, 0, function (x) {
+		var state = el("span", x.state, { className: x.running && x.state.indexOf("Running, but") ? "good" : x.stopped ? "soft" : "warn" });
+		return tr(el("a", x.dir, { href: "#files", onclick: function () { openDir(x.dir); } }), String(x.port), state, x.lan && x.running ? link(local(x.port)) : x.lan ? "yes" : "no", acts(
+			button(x.stopped ? "Start" : "Stop", function () { quietly(doing(this, act("site_run", { port: x.port, on: x.stopped }))); }),
+			button(x.scripts ? "Scripts off" : "Scripts on", function () { if (x.scripts || confirm("Let the .jshtml pages in " + x.dir + " run on the Wii?")) quietly(doing(this, act("site_scripts", { port: x.port, on: !x.scripts }))); }),
+			button(x.lan ? "Hide at home" : "Show at home", function () { quietly(doing(this, act("site_lan", { port: x.port, on: !x.lan }))); }),
+			button("Remove", function () { if (confirm("Remove the site " + x.dir + "? The files stay.")) quietly(doing(this, act("site_remove", { port: x.port }))); })));
+	});
+	if (document.activeElement !== $("s-port") && !$("s-port").value) { var free = 8080; while (s.host.sites.some(function (x) { return x.port === free; })) free++; $("s-port").placeholder = free; }
+
+	put($("ftp-on"), s.ftp.on ? "Turn off" : "Turn on");
+	put($("ftp-state"), s.ftp.on ? "Connect to " + s.lan + ", port " + s.ftp.port + ", with any user name and the password of this dashboard." : "It is turned off.");
+	$("whole").checked = s.ftp.whole_card;
+
+	if (!filled) {
+		filled = true;
+		$("g-device").value = s.device; $("g-ntp").value = s.ntp; $("g-screen").value = s.screen_minutes; $("g-web").value = s.web_port; $("g-ftp").value = s.ftp.port;
+		$("g-weekly").checked = s.weekly; $("srv-name").value = p.server; zone(s.zone);
+	}
+	put($("version"), "hi-wii " + s.version + ". The clock of the Wii says " + new Date((s.time + s.zone * 60) * 1000).toISOString().replace("T", " ").slice(0, 16) + (s.time_known ? "." : ", which no time server has confirmed yet."));
+}
+function zone(min) {
+	var z = $("g-zone");
+	if (!z.options.length) for (var i = -720; i <= 840; i += 30) z.appendChild(el("option", zoneName(i), { value: String(i) }));
+	z.value = String(min);
+	if (z.selectedIndex < 0) { z.appendChild(el("option", zoneName(min), { value: String(min) })); z.value = String(min); }
+}
+function zoneName(m) { var a = Math.abs(m); return "UTC" + (m < 0 ? "-" : "+") + ("0" + Math.floor(a / 60)).slice(-2) + ":" + ("0" + a % 60).slice(-2); }
+
+// ---- keeping up to date ----
+
+var asking = false, lost = 0;
+function refresh() {
+	if (asking) return;
+	asking = true;
+	api("state").then(function (s) {
+		asking = false; lost = 0;
+		var first = !S;
+		S = s;
+		if (first) { show(true); if (!s.ftp.whole_card) dir = "/"; if (tab === "files") openDir(dir); }
+		draw();
+		readLog();
+	}, function (e) {
+		asking = false;
+		if (S && ++lost === 3) { put($("online"), "the Wii does not answer"); $("online").className = "bad"; }
+	});
+}
+var reading = false;
+function readLog(again) {
+	if (reading || (tab !== "log" && tab !== "home")) return;
+	reading = true;
+	var filter = tab === "log" ? $("filter").value : "";
+	api("log?from=" + (tab === "log" && !again ? logNext : 0) + "&filter=" + encodeURIComponent(filter)).then(function (j) {
+		reading = false;
+		if (tab === "home") { put($("latest"), j.text.trimEnd().split("\n").slice(-8).join("\n") || "Nobody yet."); return; }
+		var l = $("log");
+		if (again || !logNext) l.textContent = "";
+		logNext = j.next;
+		if (j.text) l.appendChild(document.createTextNode(j.text));
+		while (l.childNodes.length > 400) l.removeChild(l.firstChild);
+		if ($("follow").checked && j.text) l.scrollTop = l.scrollHeight;
+	}, function () { reading = false; });
+}
+function choose() {
+	tab = location.hash.slice(1) || "home";
+	var ids = { home: "home", proxy: "proxy", sites: "sites", files: "files", log: "log-tab", settings: "settings" };
+	if (!ids[tab]) tab = "home";
+	Object.keys(ids).forEach(function (t) { $(ids[t]).hidden = t !== tab; });
+	[].forEach.call($("tabs").children, function (a) { a.className = a.hash === "#" + tab ? "on" : ""; });
+	logNext = 0;
+	if (!S) return;
+	if (tab === "files") openDir(dir);
+	if (tab === "log") readLog(true);
+	refresh();
+	window.scrollTo(0, 0);
+}
+window.addEventListener("hashchange", choose);
+setInterval(function () { if (!document.hidden && (S || $("login").hidden)) refresh(); }, 2500);
+document.addEventListener("visibilitychange", function () { if (!document.hidden && S) refresh(); });
+
+// ---- files ----
+
+function join(a, b) { return (a === "/" ? "" : a) + "/" + b; }
+function q(path) { return encodeURIComponent(path); }
+function openDir(path) {
+	dir = path;
+	return api("files?path=" + q(path)).then(function (j) {
+		if (dir !== path) return;
+		files = j.files.sort(function (a, b) { return b.dir - a.dir || a.name.localeCompare(b.name, undefined, { numeric: true }); });
+		drawFiles(j.more);
+	}, function (e) { note(e.message); if (path !== "/") openDir(path.replace(/\/[^/]*$/, "") || "/"); });
+}
+function drawFiles(more) {
+	var c = $("crumbs"), at = "";
+	c.textContent = "";
+	c.appendChild(el("a", "Card", { href: "#files", onclick: function () { openDir("/"); } }));
+	dir.split("/").filter(Boolean).forEach(function (part) {
+		at += "/" + part;
+		var here = at;
+		c.appendChild(document.createTextNode(" / "));
+		c.appendChild(el("a", part, { href: "#files", onclick: function () { openDir(here); } }));
+	});
+	var l = $("file-list");
+	l.textContent = "";
+	files.forEach(function (f) {
+		var path = join(dir, f.name), a;
+		if (f.dir) a = el("a", f.name + "/", { href: "#files", onclick: function () { openDir(path); } });
+		else a = el("a", f.name, { href: "/api/file?path=" + q(path), download: f.name });
+		var n = el("td", null, { className: "name" });
+		n.appendChild(a);
+		l.appendChild(tr(n, el("td", f.dir ? "" : size(f.size), { className: "num" }), el("td", f.time > 0 ? new Date(f.time * 1000).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) : "", { className: "num" }), acts(
+			!f.dir && f.size <= 262144 && text(f.name) ? button("Edit", function () { edit(path); }) : null,
+			button("Rename", function () { var to = prompt("New name of " + f.name, f.name); if (to && to !== f.name) act("rename", { path: path, to: to.charAt(0) === "/" ? to : join(dir, to) }).then(function () { openDir(dir); }, function () {}); }),
+			button("Delete", function () { if (confirm("Delete " + f.name + (f.dir ? " and everything in it" : "") + "? This cannot be undone.")) doing(this, act("delete", { path: path })).then(function () { openDir(dir); }, function () { openDir(dir); }); }))));
+	});
+	put($("file-note"), more ? "This folder holds more files than can be listed." : files.length ? "Files can also be dropped here." : "This folder is empty. Drop files here.");
+}
+function text(name) { return !/\.(png|jpe?g|gif|webp|avif|ico|bmp|mp3|ogg|opus|wav|flac|m4a|mp4|webm|mov|avi|mkv|zip|gz|tgz|bz2|xz|7z|rar|tar|pdf|dol|elf|wad|iso|wbfs|bin|exe|dll|so|woff2?|ttf|otf|swf|db|sav)$/i.test(name); }
+function send(path, body, options) { // resolves to false if the file exists and shall stay
+	options = options || {};
+	return new Promise(function (done, failed) {
+		var x = new XMLHttpRequest();
+		x.open("PUT", "/api/file?path=" + q(path) + (options.replace ? "&replace=1" : "") + (options.time ? "&time=" + Math.floor(options.time / 1000) : ""));
+		x.setRequestHeader("X-Hi", "1");
+		x.upload.onprogress = function (e) { if (options.progress && e.lengthComputable) options.progress(e.loaded, e.total); };
+		x.onload = function () {
+			if (x.status === 200) return done(true);
+			if (x.status === 409) return done(false);
+			if (x.status === 401) show(false);
+			var why; try { why = JSON.parse(x.responseText).error; } catch (e) {}
+			failed(new Error(why || "The Wii answered " + x.status + "."));
+		};
+		x.onerror = function () { failed(new Error("The connection to the Wii broke off.")); };
+		x.send(body);
+	});
+}
+var uploading = false;
+function upload(list) {
+	if (uploading) return note("Wait until the files before are there.");
+	var to = dir, all = [].slice.call(list), i = 0;
+	if (!all.length) return;
+	uploading = true;
+	$("sending").hidden = false;
+	function next() {
+		if (i === all.length) { uploading = false; $("sending").hidden = true; openDir(dir); return; }
+		var f = all[i++], path = join(to, f.name), exists = to === dir && files.some(function (x) { return x.name.toLowerCase() === f.name.toLowerCase(); });
+		if (exists && !confirm("Replace " + f.name + "?")) return next();
+		put($("sending-name"), f.name + " (" + i + " of " + all.length + ", " + size(f.size) + ")");
+		$("sending-bar").value = 0;
+		var o = { replace: exists, time: f.lastModified, progress: function (a, b) { $("sending-bar").value = b ? a / b : 1; } };
+		send(path, f, o).then(function (ok) {
+			if (ok) return true;
+			o.replace = true;
+			return confirm("Replace " + f.name + "?") ? send(path, f, o) : true;
+		}).then(next, function (e) { note(f.name + ": " + e.message); next(); });
+	}
+	next();
+}
+function edit(path, fresh) {
+	(fresh ? Promise.resolve("") : fetch("/api/file?edit=1&path=" + q(path), { credentials: "same-origin" }).then(function (r) { if (!r.ok) return r.json().then(function (j) { throw new Error(j.error); }); return r.arrayBuffer().then(function (b) {
+		try { return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(b); } catch (e) { throw new Error("This is not a text file."); }
+	}); })).then(function (t) {
+		// A browser only keeps \n in the field, so the line ends of Windows come back when saving.
+		editing = { path: path, crlf: /\r\n/.test(t), was: t.replace(/\r\n/g, "\n"), fresh: fresh };
+		put($("edit-name"), path); $("edit-text").value = editing.was; $("editor").hidden = false;
+		$("editor").scrollIntoView(); $("edit-text").focus();
+	}).catch(function (e) { note(e.message); });
+}
+function closeEditor() {
+	if (editing && $("edit-text").value !== editing.was && !confirm("Close without saving?")) return;
+	editing = null; $("editor").hidden = true;
+}
+on("edit-close", closeEditor);
+on("edit-save", function () {
+	var e = editing, t = $("edit-text").value;
+	if (!e) return;
+	return send(e.path, new Blob([e.crlf ? t.replace(/\n/g, "\r\n") : t]), { replace: !e.fresh }).then(function (ok) {
+		if (!ok) { note("There is a file with this name already."); return; }
+		e.was = t; e.fresh = false; note("Saved."); openDir(dir);
+	}).catch(function (x) { note(x.message); });
+});
+on("upload", function () { $("picker").click(); });
+$("picker").addEventListener("change", function () { upload($("picker").files); $("picker").value = ""; });
+on("new-folder", function () { var n = prompt("Name of the new folder"); if (n) return act("mkdir", { path: join(dir, n) }).then(function () { openDir(dir); }); });
+on("new-file", function () { var n = prompt("Name of the new file", "index.html"); if (n) edit(join(dir, n), true); });
+["dragover", "dragleave", "drop"].forEach(function (t) {
+	$("drop").addEventListener(t, function (e) {
+		e.preventDefault();
+		$("drop").className = "card" + (t === "dragover" ? " over" : "");
+		if (t === "drop") upload(e.dataTransfer.files);
+	});
+});
+
+// ---- buttons ----
+
+form("login", function () {
+	put($("wrong"), "");
+	return fetch("/api/login", { method: "POST", credentials: "same-origin", headers: { "X-Hi": "1" }, body: JSON.stringify({ password: $("password").value }) })
+		.then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error); $("password").value = ""; refresh(); }); })
+		.catch(function (e) { put($("wrong"), e.message); });
+});
+on("logout", function () { return api("logout", { method: "POST" }).then(function () { show(false); }); });
+on("proxy-on", function () { return act("proxy", { on: !S.proxy.on }); });
+on("host-on", function () { return act("host", { on: !S.host.on }); });
+on("ftp-on", function () { return act("ftp", { on: !S.ftp.on }); });
+on("link", function () { return act("link"); });
+on("link-cancel", function () { return act("link_cancel"); });
+on("unlink", function () { if (confirm("Unlink this Wii? The domains stay yours, but they go offline.")) return act("unlink"); });
+on("public", function () { if (!S.dash.public || confirm("Take the dashboard off the hi network? If you are using it there now, you cannot turn it on again from there.")) return act("public", { on: !S.dash.public }); });
+on("rename", function () { if (confirm("Give up " + S.dash.domain + " and take a new random name?")) return act("rename_dash"); });
+on("check", function () { put($("answer"), ""); return act("check", { domain: $("f-domain").value }).then(function (j) { put($("answer"), j.answer); }); });
+form("forward", function () { put($("answer"), ""); return act("forward", { domain: $("f-domain").value, port: Number($("f-port").value) }).then(function () { $("f-domain").value = ""; }); });
+form("site", function () { return act("site", { dir: $("s-dir").value, port: Number($("s-port").value || $("s-port").placeholder), make: true }).then(function () { $("s-dir").value = $("s-port").value = ""; }); });
+$("whole").addEventListener("change", function () { quietly(act("whole_card", { on: $("whole").checked }).then(function () { openDir("/"); })); });
+var typing;
+$("filter").addEventListener("input", function () { clearTimeout(typing); typing = setTimeout(function () { reading = false; readLog(true); }, 300); });
+on("log-clear", function () { return act("log_clear").then(function () { readLog(true); }); });
+on("g-here", function () { zone(-new Date().getTimezoneOffset()); });
+form("general", function () {
+	var web = Number($("g-web").value), moved = S.web_port !== web && location.protocol === "http:";
+	return act("settings", { device: $("g-device").value, zone: Number($("g-zone").value), ntp: $("g-ntp").value, screen_minutes: Number($("g-screen").value), web_port: web, ftp_port: Number($("g-ftp").value), weekly: $("g-weekly").checked })
+		.then(function () { note("Saved."); if (moved) setTimeout(function () { location.href = local(web); }, 1500); });
+});
+form("pw", function () { return act("password", { old: $("pw-old").value, "new": $("pw-new").value }).then(function () { $("pw-old").value = $("pw-new").value = ""; note("The password was changed."); }); });
+form("srv", function () { if (confirm("Change the central server?")) return act("server", { server: $("srv-name").value }); });
+on("restart", function () { if (confirm("Restart the program? It is back in about half a minute.")) return act("restart"); });
+on("reboot", function () { if (confirm("Leave to the Wii menu? The sites stay offline until somebody starts the program again.")) return act("reboot"); });
+
+choose();
+refresh();
+</script>
+</body>
+</html>
